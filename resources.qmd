@@ -1,0 +1,44 @@
+---
+title: "Resources"
+---
+
+## Canonical references
+
+- **Chip Huyen, *Designing Machine Learning Systems* (O'Reilly, 2022).** The modern reference. Opinionated, practical.
+- **Mark Treveil et al., *Introducing MLOps* (O'Reilly, 2020).** Short, approachable overview.
+- **Ville Tuulos, *Effective Data Science Infrastructure* (Manning, 2022).** From a Netflix / Outerbounds background.
+- **Google, *Machine Learning Ops* (SRE-style guide).** <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>
+
+## Tool reference (one per category)
+
+| Category | Open-source default | Managed alternative |
+|---|---|---|
+| **Experiment tracking** | [MLflow](https://mlflow.org/) | Weights & Biases |
+| **Data versioning** | [DVC](https://dvc.org/) | LakeFS, Dolt |
+| **Pipeline orchestration** | [Prefect](https://www.prefect.io/) | Airflow (also open) |
+| **Model serving** | [FastAPI](https://fastapi.tiangolo.com/) + Uvicorn | BentoML, Seldon, KServe |
+| **Containerization** | Docker + Compose | Kubernetes, ECS, GKE |
+| **Monitoring** | [Evidently](https://www.evidentlyai.com/) | Arize, Fiddler |
+| **Feature store** | [Feast](https://feast.dev/) | Tecton, SageMaker FS |
+| **CI/CD** | GitHub Actions / GitLab CI | CircleCI, Jenkins |
+
+Opinionated starter stack: **MLflow + DVC + Prefect + FastAPI + Docker + Evidently + GitHub Actions**. Self-hostable, reasonable defaults, ~2 weeks to stand up for a small team.
+
+## Patterns, not tools
+
+- The **Hidden Technical Debt** paper (Sculley et al., NIPS 2015). The founding document of MLOps.
+- **CD4ML**: <https://martinfowler.com/articles/cd4ml.html>. The Fowler-style write-up of continuous delivery for ML.
+- **MLOps maturity model** (Microsoft): <https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/mlops-maturity-model>
+
+## Related AIRINA courses
+
+- [Machine Learning](https://airina-labs.github.io/machine-learning/) — what runs inside the stack
+- [Deep Learning](https://airina-labs.github.io/courses/applied/apprentissage-profond/) — GPU serving adds complexity
+- [NLP](https://airina-labs.github.io/courses/applied/tal-nlp/) — LLM serving is its own sub-discipline
+
+## Exercises
+
+1. Take your favourite notebook from the ML course. Refactor it into a config-driven pipeline (`config.yaml` + four `src/` scripts).
+2. Wrap the model in a FastAPI endpoint. Add input validation, structured logging, and a `/health` route. Dockerise.
+3. Deploy the container to a free tier (Fly.io, Render, Railway). Hit it with 1000 requests, record latency distribution.
+4. Add drift detection with Evidently. Simulate a feature-distribution shift. Confirm the alert fires.

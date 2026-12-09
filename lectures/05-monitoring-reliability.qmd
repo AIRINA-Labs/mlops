@@ -1,0 +1,56 @@
+---
+title: "5 · Monitoring and reliability"
+subtitle: "Catching failure before users do"
+---
+
+::: {.callout-warning}
+### Status
+Draft outline — full content to follow.
+:::
+
+## Three things to monitor
+
+1. **System health** — the model is serving at all (latency, error rate, availability). Same as any other service.
+2. **Data drift** — the features coming in look different from training data. Classical KS test, population stability index (PSI), feature distribution plots.
+3. **Model drift** — predictions look different from training. Either the world changed, or the data pipeline broke.
+
+Plus, when ground truth is available (eventually):
+
+4. **Performance decay** — the model's actual accuracy on recent labelled data. Delayed, but the only direct measure.
+
+## Drift detection in two lines
+
+```python
+from evidently.report import Report
+from evidently.metrics import DataDriftPreset
+
+report = Report(metrics=[DataDriftPreset()])
+report.run(reference_data=X_train, current_data=X_recent)
+report.save_html("drift_report.html")
+```
+
+Caveats: drift != performance drop. A feature can drift without any accuracy loss, and performance can drop without any visible drift (if the drift is in features you don't monitor).
+
+## Alert design
+
+Three failure modes of ML alerts:
+
+- **Too noisy** — alerts fire on every minor fluctuation; engineers mute them; real issues get missed.
+- **Too silent** — alerts only fire on catastrophic failures; the model quietly degrades for weeks.
+- **Alert-but-no-action** — an alert exists but nobody owns the response. The alert fires, no one acts.
+
+Rules of thumb: alert on weekly aggregates, not hourly fluctuations; every alert must have a runbook; every alert must have an owner.
+
+## Rollback and retraining
+
+When drift triggers an alert:
+
+- **Investigate**: is this a real distribution shift, or a data pipeline bug upstream?
+- **If bug**: fix upstream, don't retrain.
+- **If real shift**: retrain on recent data, A/B test the new model, canary deploy, promote.
+
+Rollback must be a single operation (one command, one button). If "rolling back" means recompiling a model or rebuilding a container, you don't have rollback.
+
+## Return
+
+To [course home](../index.qmd) · or try [Lab 1 · Config-driven training pipeline](../labs/01-config-driven-pipeline.qmd)

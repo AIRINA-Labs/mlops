@@ -1,0 +1,53 @@
+---
+title: "MLOps"
+subtitle: "A course by AIRINA Labs — operationalising machine learning, end to end"
+author: "AIRINA Labs"
+date: last-modified
+listing:
+  - id: lectures-list
+    contents:
+      - lectures/*.qmd
+    type: table
+    fields: [title, subtitle]
+    sort: "filename"
+    sort-ui: false
+    filter-ui: false
+  - id: labs-list
+    contents:
+      - labs/*.qmd
+    type: table
+    fields: [title, subtitle]
+    sort: "filename"
+    sort-ui: false
+    filter-ui: false
+format:
+  html:
+    toc: false
+    page-layout: full
+---
+
+## What this course is
+
+**MLOps is the discipline of making machine learning reliable in production.** It covers what happens *after* a model fits well on a notebook: how to reproduce the training run, deploy the model, monitor its performance, detect when it fails, and iterate without breaking everything downstream.
+
+The field has strong opinions and weak consensus. This course is deliberately **tool-agnostic**: we cover patterns (configuration-driven pipelines, immutable artifacts, structured logging, drift detection) and name representative tools (MLflow, DVC, Docker, FastAPI, Airflow) without claiming any one stack is canonical. Pick what fits your team.
+
+## How to use this site
+
+- **Lectures** explain the patterns — why each MLOps capability exists, what it costs to skip it, what minimum-viable version looks like.
+- **Labs** are build-from-scratch exercises — a config-driven pipeline, a model-serving endpoint, a monitoring dashboard. Illustrative code is shown; execution is left to the reader (configs vary across environments).
+- **Resources** collects canonical references and the modern tool ecosystem.
+
+## Lectures
+
+::: {#lectures-list}
+:::
+
+## Labs
+
+::: {#labs-list}
+:::
+
+## Where this fits
+
+One course from the [AIRINA Labs catalogue](https://airina-labs.github.io/courses/). This is the **operational** companion to the [Machine Learning course](https://airina-labs.github.io/machine-learning/) — once you have a model that works, this is how you ship and keep it working.

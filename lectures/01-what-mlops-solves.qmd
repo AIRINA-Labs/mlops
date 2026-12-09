@@ -1,0 +1,70 @@
+---
+title: "1 · What MLOps actually solves"
+subtitle: "Three gaps between a notebook and a production system"
+---
+
+## The core problem
+
+A model that scores 0.92 ROC-AUC in a Jupyter notebook is not yet a product. Something has to happen between that notebook and a running system that:
+
+- gives predictions to users at low latency,
+- stays accurate as the world drifts,
+- can be re-trained, versioned, and rolled back,
+- has observable behaviour (logs, metrics, alerts),
+- survives the data scientist leaving for a different company.
+
+MLOps is the discipline that closes that gap.
+
+## Three gaps, concretely
+
+### Gap 1 · Reproducibility
+
+Six months after training, can you regenerate the exact same model from the exact same data? If the answer involves "let me ask the data scientist" or "I think we used version 0.24 of scikit-learn", you have a reproducibility gap.
+
+**The cost of skipping**: every re-training is a mystery; debugging prod issues requires time travel; compliance audits are impossible.
+
+**Minimum-viable fix**: pin all dependencies (`requirements.txt` with exact versions), hash the training data, log the exact command and its environment with each run.
+
+### Gap 2 · Operationalisation
+
+A trained model is a `pkl` file. A product is an API, a dashboard, a batch job — something consumers interact with. Taking one to the other means:
+
+- containerising the model + its dependencies,
+- exposing a prediction interface (REST, gRPC, batch SQL),
+- handling load, authentication, errors.
+
+**The cost of skipping**: models never leave the data scientist's laptop; the business can't use them.
+
+**Minimum-viable fix**: wrap `model.predict()` in a FastAPI route, containerise, deploy behind a reverse proxy.
+
+### Gap 3 · Monitoring and iteration
+
+A deployed model's accuracy decays silently. User behaviour shifts, upstream data pipelines change, seasonal effects kick in. Without monitoring, you discover model failure from user complaints — months late.
+
+**The cost of skipping**: silent accuracy decay; the model quietly becomes useless.
+
+**Minimum-viable fix**: log every prediction with its features; compute daily/weekly drift metrics on features and predictions; alert on threshold breaches.
+
+## Who this serves
+
+Different teams need different depth. A rough map:
+
+| Role | What they need from MLOps |
+|---|---|
+| **Data scientist** | Reproduce experiments; compare runs; share models |
+| **ML engineer** | All of the above, plus: pipelines, serving, monitoring |
+| **SRE / platform** | Observability, scalability, incident response |
+| **Risk / compliance** | Audit trails, versioned decisions, explanations |
+
+Most of MLOps serves the ML engineer, the role that quietly runs the show between data scientists and SREs.
+
+## What's not MLOps (common confusion)
+
+- **Model selection** — that's ML.
+- **Feature engineering** — that's ML (but feature *stores* are MLOps).
+- **Hyperparameter tuning** — mostly ML, though tracking is MLOps.
+- **Business metric design** — that's product, not MLOps.
+
+## Next
+
+→ [Lecture 2 · Experiment tracking](02-experiment-tracking.qmd)

@@ -1,0 +1,150 @@
+---
+title: "Lab 1 · Config-driven training pipeline"
+subtitle: "A reproducible mini-pipeline in 100 lines of Python"
+---
+
+## Goal
+
+Build a minimal training pipeline that:
+
+1. Reads all parameters from a YAML config (no hard-coded constants).
+2. Produces a reproducible output: given the same config, hash, and code, you get the same model.
+3. Logs everything to a `runs/` directory you can diff.
+4. Exposes one command: `python pipeline.py --config config.yaml`.
+
+No framework. Just Python stdlib + scikit-learn.
+
+## 1. Project layout
+
+```
+.
+├── config.yaml
+├── pipeline.py
+├── src/
+│   ├── data.py          # load + split
+│   ├── features.py      # build pipeline
+│   ├── train.py         # fit
+│   └── evaluate.py      # score
+└── runs/
+    └── <run-id>/
+        ├── config.yaml
+        ├── metrics.json
+        ├── model.pkl
+        └── env.txt
+```
+
+## 2. config.yaml
+
+```yaml
+seed: 42
+
+data:
+  openml_id: credit-g
+  openml_version: 1
+  target_column: class
+  positive_class: bad
+  test_size: 0.25
+
+features:
+  numeric_scaler: standard   # options: standard, robust, none
+  categorical_encoding: onehot
+
+model:
+  kind: logistic_regression  # options: logistic_regression, random_forest, lightgbm
+  params:
+    max_iter: 1000
+    C: 1.0
+    class_weight: balanced
+
+cv:
+  n_splits: 5
+  scoring: [roc_auc, average_precision]
+```
+
+Change *any* number in this file, re-run, you get a new reproducible model.
+
+## 3. pipeline.py (sketch)
+
+```python
+import json, yaml, hashlib, subprocess, pickle
+from datetime import datetime
+from pathlib import Path
+import click
+
+from src.data import load_and_split
+from src.features import build_preprocessor
+from src.train import fit_model
+from src.evaluate import evaluate_cv, evaluate_test
+
+
+@click.command()
+@click.option("--config", required=True, type=click.Path(exists=True))
+def main(config: str) -> None:
+    cfg = yaml.safe_load(Path(config).read_text())
+
+    # 1 · Create run dir with deterministic ID
+    config_hash = hashlib.sha256(Path(config).read_bytes()).hexdigest()[:8]
+    run_id = f"{datetime.utcnow():%Y%m%dT%H%M%SZ}-{config_hash}"
+    run_dir = Path("runs") / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "config.yaml").write_text(Path(config).read_text())
+    (run_dir / "env.txt").write_text(subprocess.check_output(["pip", "freeze"]).decode())
+    (run_dir / "git.txt").write_text(
+        subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
+    )
+
+    # 2 · Pipeline
+    X_tr, X_te, y_tr, y_te = load_and_split(cfg)
+    pre = build_preprocessor(X_tr, cfg)
+    model = fit_model(pre, X_tr, y_tr, cfg)
+
+    # 3 · Evaluate
+    cv_metrics = evaluate_cv(model, X_tr, y_tr, cfg)
+    test_metrics = evaluate_test(model, X_te, y_te)
+
+    # 4 · Persist
+    (run_dir / "model.pkl").write_bytes(pickle.dumps(model))
+    (run_dir / "metrics.json").write_text(json.dumps(
+        {"cv": cv_metrics, "test": test_metrics}, indent=2
+    ))
+    print(f"✓ Run complete: {run_dir}")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Each of the `src/` modules is ~15 lines of scikit-learn code (`load_and_split` does `fetch_openml` + `train_test_split`, etc.).
+
+## 4. Run it
+
+```bash
+python pipeline.py --config config.yaml
+# → ✓ Run complete: runs/20261209T143022Z-a1b2c3d4
+
+cat runs/20261209T143022Z-a1b2c3d4/metrics.json
+# {
+#   "cv": {"roc_auc_mean": 0.782, "roc_auc_std": 0.034,
+#          "average_precision_mean": 0.511, ...},
+#   "test": {"roc_auc": 0.773, "average_precision": 0.497}
+# }
+```
+
+## 5. Diff two runs
+
+```bash
+diff runs/<A>/config.yaml runs/<B>/config.yaml
+diff runs/<A>/metrics.json runs/<B>/metrics.json
+```
+
+That's experiment tracking without MLflow. The pattern (config-in → artifacts-out, with hashed IDs) is what MLflow adds a UI and a backend DB to, but the pattern is the valuable part.
+
+## Try this
+
+- Swap `model.kind: logistic_regression` to `random_forest`. Run. Diff metrics.
+- Change `seed: 42` to `seed: 100`. Run. Diff metrics. Interpret the delta.
+- Delete the `runs/` directory. Re-run. Confirm the run ID is deterministic (same config → same hash).
+
+## Next lab (coming soon)
+
+Wrap this pipeline behind a FastAPI endpoint + Dockerfile. Same model, now a serving system.

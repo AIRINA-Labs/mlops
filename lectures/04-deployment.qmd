@@ -1,0 +1,74 @@
+---
+title: "4 · Deployment"
+subtitle: "From .pkl to a running endpoint, with the trade-offs named"
+---
+
+::: {.callout-warning}
+### Status
+Draft outline — full content to follow.
+:::
+
+## Three deployment patterns
+
+| Pattern | Latency | Example |
+|---|---|---|
+| **Real-time API** | ~10–100 ms | Credit scoring at loan-application time |
+| **Batch** | Seconds to hours | Nightly fraud scoring of yesterday's transactions |
+| **Embedded** | Microseconds | On-device recommendations in a mobile app |
+
+Choose based on who consumes the predictions and how fast. Latency requirements drive everything else.
+
+## Real-time with FastAPI (sketch)
+
+```python
+# serve.py
+from fastapi import FastAPI
+from pydantic import BaseModel
+import joblib
+import numpy as np
+
+app = FastAPI()
+model = joblib.load("model.pkl")
+
+class PredictRequest(BaseModel):
+    features: list[float]
+
+@app.post("/predict")
+def predict(req: PredictRequest) -> dict:
+    x = np.array(req.features).reshape(1, -1)
+    proba = float(model.predict_proba(x)[0, 1])
+    return {"probability": proba, "model_version": "credit-v2.3"}
+```
+
+Add: authentication, input validation, timeout, rate limiting, logging. In production the above is a 10-line toy; the serving layer is often 10× the original model code.
+
+## Containerising
+
+```dockerfile
+# Dockerfile
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY serve.py model.pkl .
+CMD ["uvicorn", "serve:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+Build and run:
+
+```bash
+docker build -t credit-model:v2.3 .
+docker run -p 8000:8000 credit-model:v2.3
+```
+
+## What production-grade serving adds
+
+- **Multiple versions behind a proxy** (shadow traffic, canary release, A/B).
+- **Model cache / warm-up** to avoid cold-start.
+- **Batch inference** fallback for high throughput.
+- **Observability** — tracing, structured logs with request ID.
+- **Hardware acceleration** (ONNX Runtime, TorchServe, Triton).
+
+## Next
+
+→ [Lecture 5 · Monitoring and reliability](05-monitoring-reliability.qmd)

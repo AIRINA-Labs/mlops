@@ -1,0 +1,52 @@
+---
+title: "About this course"
+---
+
+## Scope and audience
+
+A graduate-level or professional course on **MLOps**, delivered open-access by [AIRINA Labs](https://airina-labs.github.io/AIRINA-Labs/). The audience is practitioners who are shipping ML models to real users, or getting ready to.
+
+## Prerequisites
+
+| Topic | Level needed |
+|---|---|
+| Machine learning | Train a classifier end-to-end (see [our ML course](https://airina-labs.github.io/machine-learning/)) |
+| Python | Fluent, including virtual envs |
+| Shell / Git | Comfortable |
+| Docker | Familiar — we'll review the essentials |
+| Cloud / CI | Helpful, not required |
+
+## Software
+
+Labs use common open-source tools. Pick one per category:
+
+- **Experiment tracking**: MLflow (default), Weights & Biases, Neptune
+- **Data / model versioning**: DVC, LakeFS, Pachyderm
+- **Pipelines**: Airflow, Prefect, Dagster, or simple Python + config
+- **Serving**: FastAPI + Uvicorn, BentoML, Seldon, KServe
+- **Monitoring**: Evidently AI, Prometheus + Grafana, Arize
+
+## Tool-agnostic stance
+
+This course doesn't tell you *which* stack to use. Every real decision depends on team size, cloud provider, data volume, regulatory constraints, and in-house expertise. The lectures teach you the **patterns** so you can evaluate tool choices for yourself.
+
+## Licence
+
+Content: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · Code: MIT
+
+## Citation
+
+```bibtex
+@misc{airina2026mlops,
+  title        = {MLOps},
+  author       = {{AIRINA Labs}},
+  year         = {2026},
+  howpublished = {\url{https://airina-labs.github.io/mlops/}}
+}
+```
+
+## Related
+
+- [Machine Learning course](https://airina-labs.github.io/machine-learning/) — what runs *inside* the MLOps stack
+- [TDA](https://airina-labs.github.io/tda/) · [Linear Algebra with Julia](https://airina-labs.github.io/linear-algebra-julia/) — sister sites
+- [MLOps PDF notes (FR + EN)](https://airina-labs.github.io/courses/applied/mlops/) — self-contained textbook companion

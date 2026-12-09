@@ -1,0 +1,82 @@
+---
+title: "2 · Experiment tracking"
+subtitle: "Reproducibility and comparison, with named numbers attached"
+---
+
+## Why track
+
+Two use cases, both important:
+
+1. **Comparison.** You trained 40 model variants last week. Which one was best? On what metric? What hyperparameters did it use? Without tracking, this question is answered by scrolling through Slack.
+2. **Reproducibility.** Six months later, regulators ask you to regenerate the exact predictions that denied someone a loan. You need the model's weights *and* the data version *and* the preprocessing *and* the random seed.
+
+Experiment tracking solves both.
+
+## What to log
+
+| Category | Examples |
+|---|---|
+| **Params** | learning rate, model type, random seed, feature set version |
+| **Metrics** | train loss over time, validation accuracy, test ROC-AUC, PR-AUC |
+| **Artifacts** | trained model file, confusion matrix plot, feature importances |
+| **Environment** | Python version, package versions (`pip freeze`), git commit SHA |
+| **Data refs** | dataset identifier + version hash, not the dataset itself |
+| **Notes** | human-readable description of what you were trying |
+
+**Rule of thumb**: if a colleague asked "which run was that?" six months from now, could they find it in your tracker?
+
+## The minimum-viable tracker
+
+Before reaching for MLflow or W&B, you can implement 80% of the value with a `runs/` directory:
+
+```python
+# experiment_log.py (illustrative — real version would use proper locking)
+import json, hashlib, subprocess
+from pathlib import Path
+from datetime import datetime
+
+def log_run(name, params, metrics, model_path=None):
+    run_id = datetime.utcnow().strftime("%Y%m%d-%H%M%S") + "-" + name
+    run_dir = Path("runs") / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    git_sha = subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
+    env = subprocess.check_output(["pip", "freeze"]).decode()
+
+    (run_dir / "run.json").write_text(json.dumps({
+        "name": name, "git_sha": git_sha, "params": params, "metrics": metrics
+    }, indent=2))
+    (run_dir / "requirements.txt").write_text(env)
+    if model_path:
+        (run_dir / "model.pkl").write_bytes(Path(model_path).read_bytes())
+    return run_id
+```
+
+This covers params, metrics, artifacts, git SHA, and environment. What MLflow adds on top is a web UI to compare runs, a backend DB that scales past "my laptop", and model-serving integration. Start with the directory; graduate to MLflow when you outgrow it.
+
+## MLflow in one snippet
+
+```python
+import mlflow
+
+mlflow.set_experiment("credit-default-v2")
+
+with mlflow.start_run(run_name="lightgbm-l1-reg"):
+    mlflow.log_params({"lr": 0.05, "n_estimators": 500})
+    model = fit_model(...)
+    metrics = evaluate(model, ...)
+    mlflow.log_metrics(metrics)
+    mlflow.sklearn.log_model(model, "model")
+```
+
+That's it. The UI at `http://localhost:5000` (after `mlflow ui`) gives you comparison, searching, filtering.
+
+## Pitfalls
+
+- **Logging the dataset itself** instead of a reference to a versioned dataset. Experiment logs balloon into TBs. Use DVC or LakeFS for data versioning; log the hash.
+- **Not logging the environment.** Six months later `pip install -r requirements.txt` fails because `scikit-learn==1.5` no longer builds on current Python.
+- **Logging too much.** 400 metrics per run that no one looks at. Pick 5 metrics you actually use for decisions.
+
+## Next
+
+→ [Lecture 3 · Reproducible pipelines](03-reproducible-pipelines.qmd)

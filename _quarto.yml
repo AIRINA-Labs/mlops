@@ -1,0 +1,95 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "MLOps — AIRINA Labs"
+  description: "MLOps: operationalising machine learning. Experiment tracking, reproducible pipelines, deployment patterns, monitoring, reliability. Opinionated, tool-agnostic, production-oriented."
+  site-url: https://airina-labs.github.io/mlops/
+  repo-url: https://github.com/AIRINA-Labs/mlops
+  repo-actions: [edit, issue]
+  reader-mode: true
+  back-to-top-navigation: true
+  page-navigation: true
+  bread-crumbs: true
+
+  navbar:
+    background: primary
+    foreground: light
+    search: true
+    left:
+      - text: "Overview"
+        href: index.qmd
+      - text: "Lectures"
+        menu:
+          - lectures/01-what-mlops-solves.qmd
+          - lectures/02-experiment-tracking.qmd
+          - lectures/03-reproducible-pipelines.qmd
+          - lectures/04-deployment.qmd
+          - lectures/05-monitoring-reliability.qmd
+      - text: "Labs"
+        menu:
+          - labs/01-config-driven-pipeline.qmd
+      - text: "Resources"
+        href: resources.qmd
+      - text: "About"
+        href: about.qmd
+    right:
+      - text: "Catalogue"
+        href: https://airina-labs.github.io/courses/
+      - text: "AIRINA Labs"
+        href: https://airina-labs.github.io/AIRINA-Labs/
+      - icon: github
+        href: https://github.com/AIRINA-Labs/mlops
+        aria-label: GitHub
+
+  sidebar:
+    style: docked
+    collapse-level: 2
+    contents:
+      - text: "Overview"
+        href: index.qmd
+      - section: "Lectures"
+        contents:
+          - lectures/01-what-mlops-solves.qmd
+          - lectures/02-experiment-tracking.qmd
+          - lectures/03-reproducible-pipelines.qmd
+          - lectures/04-deployment.qmd
+          - lectures/05-monitoring-reliability.qmd
+      - section: "Labs"
+        contents:
+          - labs/01-config-driven-pipeline.qmd
+      - text: "Resources"
+        href: resources.qmd
+      - text: "About"
+        href: about.qmd
+
+  page-footer:
+    background: light
+    left: "MLOps — a course by AIRINA Labs. Open-access, CC BY 4.0."
+    right:
+      - text: "Catalogue"
+        href: https://airina-labs.github.io/courses/
+      - icon: github
+        href: https://github.com/AIRINA-Labs/mlops
+
+format:
+  html:
+    theme:
+      light: cosmo
+      dark: darkly
+    css: assets/styles.css
+    toc: true
+    toc-depth: 3
+    toc-title: "On this page"
+    code-copy: true
+    code-overflow: wrap
+    code-tools: true
+    smooth-scroll: true
+    anchor-sections: true
+    html-math-method: katex
+
+execute:
+  eval: false      # scaffold: show configs/code without executing (Docker/CI samples are illustrative)
+  echo: true
+  warning: false

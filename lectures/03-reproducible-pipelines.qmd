@@ -1,0 +1,70 @@
+---
+title: "3 · Reproducible pipelines"
+subtitle: "Configs, DAGs, and artifacts you can actually re-run"
+---
+
+::: {.callout-warning}
+### Status
+Draft outline — full content to follow.
+:::
+
+## The pattern
+
+A training pipeline is a **DAG of steps** (ingest → clean → feature → train → evaluate → package), each step:
+
+- consuming named inputs,
+- producing named outputs,
+- re-running only when its inputs or code change.
+
+Three conventions make it reproducible:
+
+1. **Config-driven**: every parameter lives in a YAML/TOML file, never hard-coded.
+2. **Deterministic**: fixed random seeds, pinned environments, hashed data.
+3. **Idempotent**: running the pipeline twice on the same inputs produces identical outputs.
+
+## Minimum-viable tool: a Makefile + Python scripts
+
+```makefile
+# Makefile
+data/clean.parquet: data/raw.parquet src/clean.py config.yaml
+	python src/clean.py --config config.yaml
+
+features/features.parquet: data/clean.parquet src/features.py config.yaml
+	python src/features.py --config config.yaml
+
+model.pkl: features/features.parquet src/train.py config.yaml
+	python src/train.py --config config.yaml
+
+eval.json: model.pkl features/features.parquet src/evaluate.py
+	python src/evaluate.py
+
+.PHONY: all clean
+all: eval.json
+clean:
+	rm -rf data/clean.parquet features/ model.pkl eval.json
+```
+
+`make all` re-runs only what's out of date. That's 80% of what Airflow gives you.
+
+## When Make is not enough
+
+- Steps need to run on different machines (GPU, CPU, big-mem).
+- You need parallel fan-out (train 100 models in parallel).
+- Scheduled recurring runs (nightly, weekly).
+- Visual DAG monitoring.
+
+Then reach for **Airflow** (classic), **Prefect** (modern), **Dagster** (typed), or **Kubeflow** (on Kubernetes).
+
+## Data versioning
+
+Code versioning is `git`. Data versioning is `git-for-data`:
+
+- **DVC** — metadata in git, large files in object storage, hash-based.
+- **LakeFS** — git-like operations on object stores, "branch" your dataset.
+- **Pachyderm** — data-centric pipelines, immutable commits.
+
+A pipeline that re-runs on "yesterday's data" without pinning the version is a bug.
+
+## Next
+
+→ [Lecture 4 · Deployment](04-deployment.qmd)

@@ -1,0 +1,13 @@
+[
+  {
+    "listing": "/index.html",
+    "items": [
+      "/lectures/01-what-mlops-solves.html",
+      "/lectures/02-experiment-tracking.html",
+      "/lectures/03-reproducible-pipelines.html",
+      "/lectures/04-deployment.html",
+      "/lectures/05-monitoring-reliability.html",
+      "/labs/01-config-driven-pipeline.html"
+    ]
+  }
+]

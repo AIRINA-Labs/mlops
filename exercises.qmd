@@ -1,0 +1,310 @@
+---
+title: "Exercises"
+subtitle: "A 12-item bank across the 5 lectures and the config-driven pipeline lab. Click *Random exercise* to draw one."
+author: "AIRINA Labs"
+date: last-modified
+---
+
+The exercises are graded **easy** / **medium** / **hard** and tagged by lecture. Solutions sit behind an expandable *Show solution* fold — try to write yours down first. Items marked **open** have no single correct answer; a satisfactory response is graded on the quality of the argument, not a numeric match.
+
+::: {.exercise-controls}
+<button id="exercise-shuffle" class="btn btn-primary">🎲 Random exercise</button>
+<button id="exercise-show-all" class="btn btn-outline-secondary">Show all</button>
+<span id="exercise-count"></span>
+:::
+
+## The bank
+
+::: {.exercise-card}
+
+**Exercise 01** · *Lecture 1 — What MLOps solves · easy · conceptual*
+
+Name three dysfunctions that MLOps aims to prevent in an ML organisation.
+
+<details>
+<summary>Show solution</summary>
+
+1. **The "works-on-my-notebook" problem.** A model trained on a researcher's laptop with hand-copied data and uncommitted preprocessing cannot be reproduced by anyone else. MLOps answer: pinned dependencies, versioned data, containerised training environment.
+2. **Silent drift in production.** A deployed model slowly degrades because input data distribution shifted, but no one notices until an exec sees the dashboard. MLOps answer: input/output monitoring, drift alerts, automatic retraining triggers.
+3. **Retraining spaghetti.** A new team member cannot retrain last month's model — the data is gone, the code is in a commit that was force-pushed over, the hyperparameters are in someone's Slack. MLOps answer: experiment tracking, data versioning, model registry with full provenance.
+
+**Common thread.** Research code optimises for a single successful experiment; production code optimises for *the hundredth successful experiment run by someone who wasn't there for the first*. MLOps is the gap between the two.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 02** · *Lecture 1 — What MLOps solves · medium · pattern*
+
+Compare a "research artifact" and a "production model" along three dimensions: who can reproduce it, how it is versioned, and how failures are discovered.
+
+<details>
+<summary>Show solution</summary>
+
+| | Research artifact | Production model |
+|---|---|---|
+| **Reproducibility** | The author (maybe), on their machine, for the next week | Any engineer on the team, from any machine, for the lifetime of the project |
+| **Versioning** | Jupyter notebook in Dropbox; data in a file called `data_final_v3_use_this_one.csv` | Git-tracked code + DVC/LakeFS-tracked data + model registry + container image hash |
+| **Failure discovery** | The author runs the notebook and sees broken output | Monitoring alert fires; on-call paged; dashboard shows the regression; postmortem required |
+
+**Reading this as a maturity ladder.** A team's MLOps maturity is roughly: notebook $\to$ versioned code only $\to$ versioned code + data $\to$ experiment tracking $\to$ model registry + CI/CD $\to$ monitoring + rollback. Most teams stop at step 3 and then regret it when a model misbehaves in production six months later.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 03** · *Lecture 2 — Experiment tracking · easy · tooling*
+
+What are the minimum useful things to log per training run (e.g., in MLflow / Weights & Biases)? List five, in order of importance.
+
+<details>
+<summary>Show solution</summary>
+
+1. **Hyperparameters** — learning rate, batch size, architecture, random seed, dataset version. Without these you cannot know *why* a run performed how it did.
+2. **Metrics across training** — training/validation loss per epoch, final test metrics. Captures the trajectory, not just the endpoint; essential for diagnosing overfitting or non-convergence.
+3. **Model artifact** — serialised weights + a text description of the architecture. Without this, a successful run is irreproducible.
+4. **Code version** — git SHA (and a dirty-flag if the working tree had uncommitted changes). Without this, "I ran it this way" has no meaning.
+5. **Data version** — dataset hash or DVC pointer, ideally with a schema summary (feature names, row count, label distribution). Without this, a "good" training run is unverifiable even with the exact same code.
+
+**Bonus sixth.** System metrics — GPU memory, wall time, peak RAM. Essential for cost accounting and for debugging OOM failures.
+
+**What NOT to log.** Raw predictions for every training example at every epoch (bloats storage; use samples). Internal activations without a reason (same). Individual gradient tensors (same). The log is for diagnosis of failures, not for everyone's hypothetical future curiosity.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 04** · *Lecture 3 — Reproducible pipelines · medium · comparison*
+
+Compare Airflow, Dagster, and Prefect on three axes: abstraction level, local-vs-production dev experience, and failure semantics.
+
+<details>
+<summary>Show solution</summary>
+
+| | Airflow | Dagster | Prefect |
+|---|---|---|---|
+| **Abstraction** | DAG of tasks (Operators) — operational focus, "what runs when" | Software-defined assets + ops — data-aware, "what data you produce" | Flows of tasks — simpler model closer to pure Python, "a pipeline is a function" |
+| **Local dev** | Painful — needs scheduler + webserver + metadata DB locally | Smooth — `dagster dev` runs everything with live reload | Smooth — plain Python functions decorated with `@flow` |
+| **Failure semantics** | Task retries, SLAs, SLAs via sensors; very operational. Task-level | Partition-level retries, asset materialisation tracking, data checks built in | Automatic retries, states, and recovery by default |
+
+**Pick.** Airflow for traditional ETL in a mature data team ("we already run Airflow"). Dagster for ML pipelines where *data assets* are first-class (feature tables, model artifacts) — asset tracking becomes lineage for free. Prefect for Python-heavy teams wanting "orchestration as a library," minimum conceptual overhead.
+
+**MLOps-specific caveat.** Pure DAG tools are weak on *data versioning* and *experiment tracking* — they orchestrate but don't understand "this run produced version 3 of feature_table." MLOps stacks pair the orchestrator with DVC/LakeFS for data and MLflow/W&B for experiments. Dagster is unique in handling more of it natively.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 05** · *Lecture 3 — Reproducible pipelines · hard · lineage*
+
+What is data lineage, and why does it matter for ML operations? Describe one concrete failure mode that lineage prevents.
+
+<details>
+<summary>Show solution</summary>
+
+**Data lineage.** The recorded provenance of every data asset: for each table / file / feature, you can answer *"what upstream data and code produced this, and what downstream artefacts depend on it?"* Implemented via: pipeline metadata (DAG node $\to$ asset), content-hashing of inputs/outputs, dataset version pins, and model-registry entries that cite their training data version.
+
+**Why it matters for MLOps.**
+1. **Reproducing a model exactly.** Without lineage, "this model was trained on `features_v12`" tells you nothing if `features_v12` can no longer be reconstructed.
+2. **Impact analysis before changes.** If I change the definition of feature X, which models downstream need retraining?
+3. **Root-cause analysis after failures.** A production model regressed. Was it a data change, a code change, or input drift? Lineage lets you walk the graph.
+
+**Concrete prevented failure.** Someone deprecates a legacy feature-engineering job and deletes its output table. Three weeks later, a model in production retrains and silently fails because its scheduled retraining pipeline still expects that table. Without lineage: the feature's downstream dependents are unknown; deletion goes through unchallenged. With lineage: the deprecation is blocked (or at least surfaced) because the lineage graph shows the table has live downstream consumers. This exact pattern caused several widely-publicised outages at major companies around 2020-2024.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 06** · *Lecture 4 — Deployment · medium · architecture*
+
+Compare batch prediction and real-time (online) serving for an ML model. Name three trade-offs.
+
+<details>
+<summary>Show solution</summary>
+
+| | Batch | Real-time |
+|---|---|---|
+| **Latency** | Minutes to hours per run | Milliseconds per request |
+| **Throughput** | Very high (whole dataset per run) | Bounded by request rate × compute per request |
+| **Infrastructure** | Scheduled job (Airflow / cron) + object storage | Service (FastAPI / Triton) + load balancer + autoscaler |
+| **Freshness** | As stale as the last batch | Near real-time (feature freshness is the bottleneck) |
+| **Debugging** | Easy — rerun the batch | Hard — must capture request + response + feature state at serving time |
+| **Model complexity** | Can be arbitrary — compute is amortised | Must fit latency budget; often distill / quantise |
+
+**Three trade-offs:**
+1. **Freshness vs cost.** Real-time is fresher but much more expensive per prediction; batch wins on $/prediction when freshness tolerance is $\ge$ one hour.
+2. **Complexity vs latency.** Large models are easy to run in batch; real-time serving forces model compression, caching, or hybrid (batch pre-compute + real-time retrieval).
+3. **Feature consistency.** Real-time needs *point-in-time-correct* features — the same values a training batch would have seen at that time. This is the feature store problem. Batch avoids it because the entire pipeline runs atomically.
+
+**Hybrid default for medium-latency tasks.** Pre-compute candidate predictions (or embeddings) in batch; look up and rerank in real-time. Best of both when users accept 1-hour-stale predictions.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 07** · *Lecture 4 — Deployment · medium · release*
+
+Explain the difference between canary release, shadow deployment, and A/B test for an ML model. When would you use each?
+
+<details>
+<summary>Show solution</summary>
+
+- **Canary release.** Deploy the new model to a small fraction of real traffic (1%, 5%); monitor key metrics; gradually ramp up if stable. Rollback is cheap because traffic is partitioned. Use when: you have confidence the new model is at least as good and you want to catch unforeseen production issues.
+- **Shadow deployment.** Deploy the new model side-by-side with the old. Route 100% of traffic through *both*, but only serve the old model's response to users. Compare predictions offline. No user impact. Use when: you want to measure the new model's behaviour on real traffic without any risk, especially for models where the loss function at serving time is ambiguous.
+- **A/B test.** Partition users into control (old model) and treatment (new model) groups; measure user-level outcomes over a statistically powered window. Decide via a frequentist or Bayesian test. Use when: you need to prove the new model is *better* on business metrics, not just equivalent on model-level metrics.
+
+**Common staging.** Shadow $\to$ canary $\to$ A/B test $\to$ full rollout. Shadow catches crashes and distribution shifts; canary catches operational issues at scale; A/B test establishes business value.
+
+**Classic mistake.** Skipping shadow and going straight to a 50/50 A/B test — if the new model is broken (e.g., returns wrong predictions on a key feature type), 50% of users suffer until the test ends. Always shadow first for new architectures.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 08** · *Lecture 5 — Monitoring and reliability · medium · drift*
+
+Distinguish data drift and concept drift. Give one example of each and name a detector for each.
+
+<details>
+<summary>Show solution</summary>
+
+- **Data drift** (also *covariate shift*). The distribution $p(x)$ of inputs changes while the relationship $p(y|x)$ stays the same. Example: a fraud model receives fewer transactions from Europe and more from Asia because of a marketing campaign; the input mix shifts. Detector: distributional distance (Kolmogorov–Smirnov per feature; population-stability index PSI; Wasserstein for continuous features; chi-square for categorical).
+- **Concept drift.** $p(y|x)$ itself changes — the "right answer" given $x$ is different now. Example: a fraud model trained in 2024 misses 2026 fraud patterns because fraudsters evolved. Detector: direct — monitor the model's live performance on ground-truth labels (requires labels, which may be delayed). Indirect — residual-based tests (model's confidence vs observed outcome frequency diverges).
+
+**Why the distinction matters.** Data drift can sometimes be fixed by weight-reweighing or domain adaptation without retraining. Concept drift *requires* new labeled data and retraining — there is no shortcut when the target function changes.
+
+**Common bug.** Attributing concept drift to data drift and "fixing" it by rebalancing features. The model still misses the new fraud patterns because the signal is in the inputs the model never learned to use; rebalancing doesn't teach it. Always check ground-truth performance before deciding drift is just distributional.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 09** · *Lecture 5 — Monitoring and reliability · hard · metrics*
+
+Beyond prediction accuracy, name five things to monitor for an ML service in production. For each, say what failure it catches.
+
+<details>
+<summary>Show solution</summary>
+
+1. **Request latency (p50, p95, p99).** Catches: infrastructure regressions, slow dependencies (feature store), model slowness after a deploy. Alert on p95 exceeding SLO.
+2. **Error rate.** 5xx responses, timeouts, out-of-memory exceptions. Catches: crashes, bugs, degraded dependencies.
+3. **Input-feature distributions** (per-feature statistics over time). Catches: data drift, pipeline breakage upstream (feature became constant / null), schema violations.
+4. **Prediction distribution.** The histogram of model outputs, aggregated over time. Catches: silent model regression where the model learned to predict a constant, calibration drift, or a stale model receiving inputs it wasn't trained on.
+5. **Ground-truth metric lag.** When labels eventually arrive, the lagged accuracy / AUC on real outcomes. Catches: concept drift, Simpson's-paradox regressions where slice-level accuracy declines while overall holds steady.
+
+**Bonus sixth.** Per-slice metrics. Overall accuracy can hide dramatic regressions on specific user segments (country, device, session length). Monitoring top-$k$ slices separately is standard for consumer products.
+
+**What NOT to over-monitor.** Model activations, gradient norms, internal attention weights at serving time. They rarely give actionable signal and add latency for logging. Capture them at scheduled debug sessions, not in the hot path.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 10** · *Lecture 5 — Monitoring and reliability · medium · SLO*
+
+Define SLO, SLI, and error budget. Give a concrete example for a recommendation-serving ML service.
+
+<details>
+<summary>Show solution</summary>
+
+- **SLI (Service Level Indicator).** A measurable quantity: e.g., "fraction of requests served under 100 ms" or "fraction of requests returning a non-error response." Takes values in $[0, 1]$.
+- **SLO (Service Level Objective).** A target for an SLI over a time window: "99% of requests served under 100 ms, measured over 28 days."
+- **Error budget.** The allowable violation of the SLO: $1 - \text{SLO}$. For a 99% SLO, you have 1% error budget. Translate to minutes: $1\% \times 28 \text{ days} = 6.7$ hours of SLO-violating time allowed per 28-day window.
+
+**Example for recommendation serving.** SLO: "99.5% of requests return a valid recommendation in under 150 ms, measured over 28 days." SLI: fraction of requests meeting both the 150 ms and the non-error criterion. Error budget: 0.5% × 28 days $\approx 3.4$ hours of violation.
+
+**Why it's useful.** The error budget is a *release velocity dial*. If you've consumed less than your budget, you can take more risks (deploy new models faster, experiment). If you've exhausted the budget, deployments are frozen until the next window. This gives both reliability engineering and product sides a shared metric — nobody has to argue "the product team wants speed; SRE wants stability" in the abstract.
+
+**ML-specific wrinkle.** Besides latency and error rate, SLO can include model-quality SLIs: "95% of predictions have confidence $\ge 0.5$" or "model's AUC on the latest labeled batch is $\ge 0.85$." The latter couples SLO to ground-truth performance — rare but increasingly common in mature stacks.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 11** · *Lecture 5 — Monitoring and reliability · easy · practice*
+
+You deployed a new model yesterday. The ground-truth-based accuracy monitor drops 3 points overnight. What are the three things you check *first*?
+
+<details>
+<summary>Show solution</summary>
+
+1. **Is the new model actually serving traffic?** Confirm the deployment went through. Sometimes a half-rolled-out canary gets rolled back silently, or the config points to the wrong model version. Check model-version-tag in logged requests.
+2. **Has input distribution changed?** Pull the feature distributions for yesterday vs the day before. If inputs shifted dramatically, the "model regression" is actually data drift that happened to coincide with the deploy. Tell the on-call that the model isn't at fault.
+3. **Is the ground-truth label data fresh?** Labels often lag (returns, disputes). If the accuracy drop corresponds to a window where label collection changed (holiday weekend, new label source), the metric is wrong, not the model. Verify label-collection pipeline SLA.
+
+**If all three are negative**, roll back the model immediately — the new model is probably causing the regression. Revisit after the on-call window closes; don't try to debug novel models at 3 AM.
+
+**Lesson.** Correlation is not causation even for ML deploys. The failure is almost always one of (a) rollout bug, (b) data drift, (c) label pipeline issue — not (d) "the new model is bad in production in a way it wasn't in staging." But if the first three check out, assume (d) and roll back.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 12** · *Lab 1 — Config-driven pipeline · easy · practice*
+
+In the config-driven pipeline lab, which parameters belong in the YAML config and which stay in the code? Give one example of each and the rule you'd follow.
+
+<details>
+<summary>Show solution</summary>
+
+**In the config (YAML / TOML):**
+- Hyperparameters tuned per run — learning rate, batch size, model dimensions.
+- Data paths and versions — input dataset location, output model location.
+- Resource parameters — number of workers, GPU IDs, memory limits.
+- Experiment metadata — run name, tags, seed.
+
+**In the code:**
+- Algorithm structure — model class, loss function, training loop.
+- Pipeline logic — the order of steps, control flow, error handling.
+- Framework version pins — these go in `requirements.txt` / `pyproject.toml`, not YAML.
+
+**Rule.** *"What varies between runs goes in the config; what makes something *this* pipeline goes in the code."* If you can imagine a reasonable experiment where the parameter changes, it's a config. If it's a change from "training a classifier" to "training a regression model," it's code.
+
+**Common bug.** Over-config'd pipelines where every tiny setting is a YAML entry — the config file becomes a 500-line labyrinth, half the fields are defaulted-and-never-used, and the barrier to a new user is parsing the config, not understanding the model. If a parameter is never varied, it doesn't need to be a config field. Hardcode and delete.
+
+**Config framework picks.** Hydra for ML (hierarchical configs, overrides, structured validation). Pydantic for strict schema validation. Plain YAML + argparse for small projects; the dependency overhead of Hydra isn't worth it under 100 lines of config.
+
+</details>
+:::
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const cards = Array.from(document.querySelectorAll('.exercise-card'));
+  const shuffleBtn = document.getElementById('exercise-shuffle');
+  const showAllBtn = document.getElementById('exercise-show-all');
+  const counter = document.getElementById('exercise-count');
+  let lastIdx = -1;
+
+  function showAll() {
+    cards.forEach(c => c.style.display = '');
+    counter.textContent = `Showing all ${cards.length}`;
+  }
+  function showRandom() {
+    if (cards.length === 0) return;
+    let idx;
+    do { idx = Math.floor(Math.random() * cards.length); }
+    while (cards.length > 1 && idx === lastIdx);
+    lastIdx = idx;
+    cards.forEach((c, i) => c.style.display = (i === idx) ? '' : 'none');
+    counter.textContent = `Exercise ${idx + 1} of ${cards.length}`;
+    cards[idx].scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  shuffleBtn.addEventListener('click', showRandom);
+  showAllBtn.addEventListener('click', showAll);
+  showAll();
+});
+</script>
+
+Return to the [course home](index.qmd).

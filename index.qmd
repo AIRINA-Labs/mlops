@@ -51,3 +51,15 @@ The field has strong opinions and weak consensus. This course is deliberately **
 ## Where this fits
 
 One course from the [AIRINA Labs catalogue](https://airina-labs.github.io/courses/). This is the **operational** companion to the [Machine Learning course](https://airina-labs.github.io/machine-learning/) — once you have a model that works, this is how you ship and keep it working.
+
+## Take this course home
+
+::: {.download-panel}
+
+**Repository.** <https://github.com/AIRINA-Labs/mlops> — source for every lecture, lab, and figure. Licensed CC BY 4.0; remix freely with attribution.
+
+**Full archive (.zip).** [`mlops-main.zip`](https://github.com/AIRINA-Labs/mlops/archive/refs/heads/main.zip) — the complete course tree as a snapshot; read offline or fork locally.
+
+**Fix a bug / suggest a change.** Open an [issue](https://github.com/AIRINA-Labs/mlops/issues/new), or click *Edit this page* in the top-right of any lecture to send a pull request.
+
+:::

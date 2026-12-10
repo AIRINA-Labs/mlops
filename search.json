@@ -60,529 +60,13 @@
     ]
   },
   {
-    "objectID": "about.html",
-    "href": "about.html",
-    "title": "About this course",
-    "section": "",
-    "text": "A graduate-level or professional course on MLOps, delivered open-access by AIRINA Labs. The audience is practitioners who are shipping ML models to real users, or getting ready to.",
+    "objectID": "index.html#take-this-course-home",
+    "href": "index.html#take-this-course-home",
+    "title": "MLOps",
+    "section": "Take this course home",
+    "text": "Take this course home\n\nRepository. https://github.com/AIRINA-Labs/mlops — source for every lecture, lab, and figure. Licensed CC BY 4.0; remix freely with attribution.\nFull archive (.zip). mlops-main.zip — the complete course tree as a snapshot; read offline or fork locally.\nFix a bug / suggest a change. Open an issue, or click Edit this page in the top-right of any lecture to send a pull request.",
     "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#scope-and-audience",
-    "href": "about.html#scope-and-audience",
-    "title": "About this course",
-    "section": "",
-    "text": "A graduate-level or professional course on MLOps, delivered open-access by AIRINA Labs. The audience is practitioners who are shipping ML models to real users, or getting ready to.",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#prerequisites",
-    "href": "about.html#prerequisites",
-    "title": "About this course",
-    "section": "Prerequisites",
-    "text": "Prerequisites\n\n\n\nTopic\nLevel needed\n\n\n\n\nMachine learning\nTrain a classifier end-to-end (see our ML course)\n\n\nPython\nFluent, including virtual envs\n\n\nShell / Git\nComfortable\n\n\nDocker\nFamiliar — we’ll review the essentials\n\n\nCloud / CI\nHelpful, not required",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#software",
-    "href": "about.html#software",
-    "title": "About this course",
-    "section": "Software",
-    "text": "Software\nLabs use common open-source tools. Pick one per category:\n\nExperiment tracking: MLflow (default), Weights & Biases, Neptune\nData / model versioning: DVC, LakeFS, Pachyderm\nPipelines: Airflow, Prefect, Dagster, or simple Python + config\nServing: FastAPI + Uvicorn, BentoML, Seldon, KServe\nMonitoring: Evidently AI, Prometheus + Grafana, Arize",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#tool-agnostic-stance",
-    "href": "about.html#tool-agnostic-stance",
-    "title": "About this course",
-    "section": "Tool-agnostic stance",
-    "text": "Tool-agnostic stance\nThis course doesn’t tell you which stack to use. Every real decision depends on team size, cloud provider, data volume, regulatory constraints, and in-house expertise. The lectures teach you the patterns so you can evaluate tool choices for yourself.",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#licence",
-    "href": "about.html#licence",
-    "title": "About this course",
-    "section": "Licence",
-    "text": "Licence\nContent: CC BY 4.0 · Code: MIT",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#citation",
-    "href": "about.html#citation",
-    "title": "About this course",
-    "section": "Citation",
-    "text": "Citation\n@misc{airina2026mlops,\n  title        = {MLOps},\n  author       = {{AIRINA Labs}},\n  year         = {2026},\n  howpublished = {\\url{https://airina-labs.github.io/mlops/}}\n}",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#related",
-    "href": "about.html#related",
-    "title": "About this course",
-    "section": "Related",
-    "text": "Related\n\nMachine Learning course — what runs inside the MLOps stack\nTDA · Linear Algebra with Julia — sister sites\nMLOps PDF notes (FR + EN) — self-contained textbook companion",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "lectures/04-deployment.html",
-    "href": "lectures/04-deployment.html",
-    "title": "4 · Deployment",
-    "section": "",
-    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Deployment"
-    ]
-  },
-  {
-    "objectID": "lectures/04-deployment.html#three-deployment-patterns",
-    "href": "lectures/04-deployment.html#three-deployment-patterns",
-    "title": "4 · Deployment",
-    "section": "Three deployment patterns",
-    "text": "Three deployment patterns\n\n\n\n\n\n\n\n\nPattern\nLatency\nExample\n\n\n\n\nReal-time API\n~10–100 ms\nCredit scoring at loan-application time\n\n\nBatch\nSeconds to hours\nNightly fraud scoring of yesterday’s transactions\n\n\nEmbedded\nMicroseconds\nOn-device recommendations in a mobile app\n\n\n\nChoose based on who consumes the predictions and how fast. Latency requirements drive everything else.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Deployment"
-    ]
-  },
-  {
-    "objectID": "lectures/04-deployment.html#real-time-with-fastapi-sketch",
-    "href": "lectures/04-deployment.html#real-time-with-fastapi-sketch",
-    "title": "4 · Deployment",
-    "section": "Real-time with FastAPI (sketch)",
-    "text": "Real-time with FastAPI (sketch)\n# serve.py\nfrom fastapi import FastAPI\nfrom pydantic import BaseModel\nimport joblib\nimport numpy as np\n\napp = FastAPI()\nmodel = joblib.load(\"model.pkl\")\n\nclass PredictRequest(BaseModel):\n    features: list[float]\n\n@app.post(\"/predict\")\ndef predict(req: PredictRequest) -&gt; dict:\n    x = np.array(req.features).reshape(1, -1)\n    proba = float(model.predict_proba(x)[0, 1])\n    return {\"probability\": proba, \"model_version\": \"credit-v2.3\"}\nAdd: authentication, input validation, timeout, rate limiting, logging. In production the above is a 10-line toy; the serving layer is often 10× the original model code.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Deployment"
-    ]
-  },
-  {
-    "objectID": "lectures/04-deployment.html#containerising",
-    "href": "lectures/04-deployment.html#containerising",
-    "title": "4 · Deployment",
-    "section": "Containerising",
-    "text": "Containerising\n# Dockerfile\nFROM python:3.11-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY serve.py model.pkl .\nCMD [\"uvicorn\", \"serve:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\"]\nBuild and run:\ndocker build -t credit-model:v2.3 .\ndocker run -p 8000:8000 credit-model:v2.3",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Deployment"
-    ]
-  },
-  {
-    "objectID": "lectures/04-deployment.html#what-production-grade-serving-adds",
-    "href": "lectures/04-deployment.html#what-production-grade-serving-adds",
-    "title": "4 · Deployment",
-    "section": "What production-grade serving adds",
-    "text": "What production-grade serving adds\n\nMultiple versions behind a proxy (shadow traffic, canary release, A/B).\nModel cache / warm-up to avoid cold-start.\nBatch inference fallback for high throughput.\nObservability — tracing, structured logs with request ID.\nHardware acceleration (ONNX Runtime, TorchServe, Triton).",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Deployment"
-    ]
-  },
-  {
-    "objectID": "lectures/04-deployment.html#next",
-    "href": "lectures/04-deployment.html#next",
-    "title": "4 · Deployment",
-    "section": "Next",
-    "text": "Next\n→ Lecture 5 · Monitoring and reliability",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Deployment"
-    ]
-  },
-  {
-    "objectID": "lectures/02-experiment-tracking.html",
-    "href": "lectures/02-experiment-tracking.html",
-    "title": "2 · Experiment tracking",
-    "section": "",
-    "text": "Two use cases, both important:\n\nComparison. You trained 40 model variants last week. Which one was best? On what metric? What hyperparameters did it use? Without tracking, this question is answered by scrolling through Slack.\nReproducibility. Six months later, regulators ask you to regenerate the exact predictions that denied someone a loan. You need the model’s weights and the data version and the preprocessing and the random seed.\n\nExperiment tracking solves both.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "2 · Experiment tracking"
-    ]
-  },
-  {
-    "objectID": "lectures/02-experiment-tracking.html#why-track",
-    "href": "lectures/02-experiment-tracking.html#why-track",
-    "title": "2 · Experiment tracking",
-    "section": "",
-    "text": "Two use cases, both important:\n\nComparison. You trained 40 model variants last week. Which one was best? On what metric? What hyperparameters did it use? Without tracking, this question is answered by scrolling through Slack.\nReproducibility. Six months later, regulators ask you to regenerate the exact predictions that denied someone a loan. You need the model’s weights and the data version and the preprocessing and the random seed.\n\nExperiment tracking solves both.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "2 · Experiment tracking"
-    ]
-  },
-  {
-    "objectID": "lectures/02-experiment-tracking.html#what-to-log",
-    "href": "lectures/02-experiment-tracking.html#what-to-log",
-    "title": "2 · Experiment tracking",
-    "section": "What to log",
-    "text": "What to log\n\n\n\n\n\n\n\nCategory\nExamples\n\n\n\n\nParams\nlearning rate, model type, random seed, feature set version\n\n\nMetrics\ntrain loss over time, validation accuracy, test ROC-AUC, PR-AUC\n\n\nArtifacts\ntrained model file, confusion matrix plot, feature importances\n\n\nEnvironment\nPython version, package versions (pip freeze), git commit SHA\n\n\nData refs\ndataset identifier + version hash, not the dataset itself\n\n\nNotes\nhuman-readable description of what you were trying\n\n\n\nRule of thumb: if a colleague asked “which run was that?” six months from now, could they find it in your tracker?",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "2 · Experiment tracking"
-    ]
-  },
-  {
-    "objectID": "lectures/02-experiment-tracking.html#the-minimum-viable-tracker",
-    "href": "lectures/02-experiment-tracking.html#the-minimum-viable-tracker",
-    "title": "2 · Experiment tracking",
-    "section": "The minimum-viable tracker",
-    "text": "The minimum-viable tracker\nBefore reaching for MLflow or W&B, you can implement 80% of the value with a runs/ directory:\n# experiment_log.py (illustrative — real version would use proper locking)\nimport json, hashlib, subprocess\nfrom pathlib import Path\nfrom datetime import datetime\n\ndef log_run(name, params, metrics, model_path=None):\n    run_id = datetime.utcnow().strftime(\"%Y%m%d-%H%M%S\") + \"-\" + name\n    run_dir = Path(\"runs\") / run_id\n    run_dir.mkdir(parents=True, exist_ok=True)\n\n    git_sha = subprocess.check_output([\"git\", \"rev-parse\", \"HEAD\"]).decode().strip()\n    env = subprocess.check_output([\"pip\", \"freeze\"]).decode()\n\n    (run_dir / \"run.json\").write_text(json.dumps({\n        \"name\": name, \"git_sha\": git_sha, \"params\": params, \"metrics\": metrics\n    }, indent=2))\n    (run_dir / \"requirements.txt\").write_text(env)\n    if model_path:\n        (run_dir / \"model.pkl\").write_bytes(Path(model_path).read_bytes())\n    return run_id\nThis covers params, metrics, artifacts, git SHA, and environment. What MLflow adds on top is a web UI to compare runs, a backend DB that scales past “my laptop”, and model-serving integration. Start with the directory; graduate to MLflow when you outgrow it.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "2 · Experiment tracking"
-    ]
-  },
-  {
-    "objectID": "lectures/02-experiment-tracking.html#mlflow-in-one-snippet",
-    "href": "lectures/02-experiment-tracking.html#mlflow-in-one-snippet",
-    "title": "2 · Experiment tracking",
-    "section": "MLflow in one snippet",
-    "text": "MLflow in one snippet\nimport mlflow\n\nmlflow.set_experiment(\"credit-default-v2\")\n\nwith mlflow.start_run(run_name=\"lightgbm-l1-reg\"):\n    mlflow.log_params({\"lr\": 0.05, \"n_estimators\": 500})\n    model = fit_model(...)\n    metrics = evaluate(model, ...)\n    mlflow.log_metrics(metrics)\n    mlflow.sklearn.log_model(model, \"model\")\nThat’s it. The UI at http://localhost:5000 (after mlflow ui) gives you comparison, searching, filtering.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "2 · Experiment tracking"
-    ]
-  },
-  {
-    "objectID": "lectures/02-experiment-tracking.html#pitfalls",
-    "href": "lectures/02-experiment-tracking.html#pitfalls",
-    "title": "2 · Experiment tracking",
-    "section": "Pitfalls",
-    "text": "Pitfalls\n\nLogging the dataset itself instead of a reference to a versioned dataset. Experiment logs balloon into TBs. Use DVC or LakeFS for data versioning; log the hash.\nNot logging the environment. Six months later pip install -r requirements.txt fails because scikit-learn==1.5 no longer builds on current Python.\nLogging too much. 400 metrics per run that no one looks at. Pick 5 metrics you actually use for decisions.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "2 · Experiment tracking"
-    ]
-  },
-  {
-    "objectID": "lectures/02-experiment-tracking.html#next",
-    "href": "lectures/02-experiment-tracking.html#next",
-    "title": "2 · Experiment tracking",
-    "section": "Next",
-    "text": "Next\n→ Lecture 3 · Reproducible pipelines",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "2 · Experiment tracking"
-    ]
-  },
-  {
-    "objectID": "lectures/03-reproducible-pipelines.html",
-    "href": "lectures/03-reproducible-pipelines.html",
-    "title": "3 · Reproducible pipelines",
-    "section": "",
-    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Reproducible pipelines"
-    ]
-  },
-  {
-    "objectID": "lectures/03-reproducible-pipelines.html#the-pattern",
-    "href": "lectures/03-reproducible-pipelines.html#the-pattern",
-    "title": "3 · Reproducible pipelines",
-    "section": "The pattern",
-    "text": "The pattern\nA training pipeline is a DAG of steps (ingest → clean → feature → train → evaluate → package), each step:\n\nconsuming named inputs,\nproducing named outputs,\nre-running only when its inputs or code change.\n\nThree conventions make it reproducible:\n\nConfig-driven: every parameter lives in a YAML/TOML file, never hard-coded.\nDeterministic: fixed random seeds, pinned environments, hashed data.\nIdempotent: running the pipeline twice on the same inputs produces identical outputs.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Reproducible pipelines"
-    ]
-  },
-  {
-    "objectID": "lectures/03-reproducible-pipelines.html#minimum-viable-tool-a-makefile-python-scripts",
-    "href": "lectures/03-reproducible-pipelines.html#minimum-viable-tool-a-makefile-python-scripts",
-    "title": "3 · Reproducible pipelines",
-    "section": "Minimum-viable tool: a Makefile + Python scripts",
-    "text": "Minimum-viable tool: a Makefile + Python scripts\n# Makefile\ndata/clean.parquet: data/raw.parquet src/clean.py config.yaml\n    python src/clean.py --config config.yaml\n\nfeatures/features.parquet: data/clean.parquet src/features.py config.yaml\n    python src/features.py --config config.yaml\n\nmodel.pkl: features/features.parquet src/train.py config.yaml\n    python src/train.py --config config.yaml\n\neval.json: model.pkl features/features.parquet src/evaluate.py\n    python src/evaluate.py\n\n.PHONY: all clean\nall: eval.json\nclean:\n    rm -rf data/clean.parquet features/ model.pkl eval.json\nmake all re-runs only what’s out of date. That’s 80% of what Airflow gives you.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Reproducible pipelines"
-    ]
-  },
-  {
-    "objectID": "lectures/03-reproducible-pipelines.html#when-make-is-not-enough",
-    "href": "lectures/03-reproducible-pipelines.html#when-make-is-not-enough",
-    "title": "3 · Reproducible pipelines",
-    "section": "When Make is not enough",
-    "text": "When Make is not enough\n\nSteps need to run on different machines (GPU, CPU, big-mem).\nYou need parallel fan-out (train 100 models in parallel).\nScheduled recurring runs (nightly, weekly).\nVisual DAG monitoring.\n\nThen reach for Airflow (classic), Prefect (modern), Dagster (typed), or Kubeflow (on Kubernetes).",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Reproducible pipelines"
-    ]
-  },
-  {
-    "objectID": "lectures/03-reproducible-pipelines.html#data-versioning",
-    "href": "lectures/03-reproducible-pipelines.html#data-versioning",
-    "title": "3 · Reproducible pipelines",
-    "section": "Data versioning",
-    "text": "Data versioning\nCode versioning is git. Data versioning is git-for-data:\n\nDVC — metadata in git, large files in object storage, hash-based.\nLakeFS — git-like operations on object stores, “branch” your dataset.\nPachyderm — data-centric pipelines, immutable commits.\n\nA pipeline that re-runs on “yesterday’s data” without pinning the version is a bug.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Reproducible pipelines"
-    ]
-  },
-  {
-    "objectID": "lectures/03-reproducible-pipelines.html#next",
-    "href": "lectures/03-reproducible-pipelines.html#next",
-    "title": "3 · Reproducible pipelines",
-    "section": "Next",
-    "text": "Next\n→ Lecture 4 · Deployment",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Reproducible pipelines"
-    ]
-  },
-  {
-    "objectID": "lectures/01-what-mlops-solves.html",
-    "href": "lectures/01-what-mlops-solves.html",
-    "title": "1 · What MLOps actually solves",
-    "section": "",
-    "text": "A model that scores 0.92 ROC-AUC in a Jupyter notebook is not yet a product. Something has to happen between that notebook and a running system that:\n\ngives predictions to users at low latency,\nstays accurate as the world drifts,\ncan be re-trained, versioned, and rolled back,\nhas observable behaviour (logs, metrics, alerts),\nsurvives the data scientist leaving for a different company.\n\nMLOps is the discipline that closes that gap.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "1 · What MLOps actually solves"
-    ]
-  },
-  {
-    "objectID": "lectures/01-what-mlops-solves.html#the-core-problem",
-    "href": "lectures/01-what-mlops-solves.html#the-core-problem",
-    "title": "1 · What MLOps actually solves",
-    "section": "",
-    "text": "A model that scores 0.92 ROC-AUC in a Jupyter notebook is not yet a product. Something has to happen between that notebook and a running system that:\n\ngives predictions to users at low latency,\nstays accurate as the world drifts,\ncan be re-trained, versioned, and rolled back,\nhas observable behaviour (logs, metrics, alerts),\nsurvives the data scientist leaving for a different company.\n\nMLOps is the discipline that closes that gap.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "1 · What MLOps actually solves"
-    ]
-  },
-  {
-    "objectID": "lectures/01-what-mlops-solves.html#three-gaps-concretely",
-    "href": "lectures/01-what-mlops-solves.html#three-gaps-concretely",
-    "title": "1 · What MLOps actually solves",
-    "section": "Three gaps, concretely",
-    "text": "Three gaps, concretely\n\nGap 1 · Reproducibility\nSix months after training, can you regenerate the exact same model from the exact same data? If the answer involves “let me ask the data scientist” or “I think we used version 0.24 of scikit-learn”, you have a reproducibility gap.\nThe cost of skipping: every re-training is a mystery; debugging prod issues requires time travel; compliance audits are impossible.\nMinimum-viable fix: pin all dependencies (requirements.txt with exact versions), hash the training data, log the exact command and its environment with each run.\n\n\nGap 2 · Operationalisation\nA trained model is a pkl file. A product is an API, a dashboard, a batch job — something consumers interact with. Taking one to the other means:\n\ncontainerising the model + its dependencies,\nexposing a prediction interface (REST, gRPC, batch SQL),\nhandling load, authentication, errors.\n\nThe cost of skipping: models never leave the data scientist’s laptop; the business can’t use them.\nMinimum-viable fix: wrap model.predict() in a FastAPI route, containerise, deploy behind a reverse proxy.\n\n\nGap 3 · Monitoring and iteration\nA deployed model’s accuracy decays silently. User behaviour shifts, upstream data pipelines change, seasonal effects kick in. Without monitoring, you discover model failure from user complaints — months late.\nThe cost of skipping: silent accuracy decay; the model quietly becomes useless.\nMinimum-viable fix: log every prediction with its features; compute daily/weekly drift metrics on features and predictions; alert on threshold breaches.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "1 · What MLOps actually solves"
-    ]
-  },
-  {
-    "objectID": "lectures/01-what-mlops-solves.html#who-this-serves",
-    "href": "lectures/01-what-mlops-solves.html#who-this-serves",
-    "title": "1 · What MLOps actually solves",
-    "section": "Who this serves",
-    "text": "Who this serves\nDifferent teams need different depth. A rough map:\n\n\n\n\n\n\n\nRole\nWhat they need from MLOps\n\n\n\n\nData scientist\nReproduce experiments; compare runs; share models\n\n\nML engineer\nAll of the above, plus: pipelines, serving, monitoring\n\n\nSRE / platform\nObservability, scalability, incident response\n\n\nRisk / compliance\nAudit trails, versioned decisions, explanations\n\n\n\nMost of MLOps serves the ML engineer, the role that quietly runs the show between data scientists and SREs.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "1 · What MLOps actually solves"
-    ]
-  },
-  {
-    "objectID": "lectures/01-what-mlops-solves.html#whats-not-mlops-common-confusion",
-    "href": "lectures/01-what-mlops-solves.html#whats-not-mlops-common-confusion",
-    "title": "1 · What MLOps actually solves",
-    "section": "What’s not MLOps (common confusion)",
-    "text": "What’s not MLOps (common confusion)\n\nModel selection — that’s ML.\nFeature engineering — that’s ML (but feature stores are MLOps).\nHyperparameter tuning — mostly ML, though tracking is MLOps.\nBusiness metric design — that’s product, not MLOps.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "1 · What MLOps actually solves"
-    ]
-  },
-  {
-    "objectID": "lectures/01-what-mlops-solves.html#next",
-    "href": "lectures/01-what-mlops-solves.html#next",
-    "title": "1 · What MLOps actually solves",
-    "section": "Next",
-    "text": "Next\n→ Lecture 2 · Experiment tracking",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "1 · What MLOps actually solves"
-    ]
-  },
-  {
-    "objectID": "lectures/05-monitoring-reliability.html",
-    "href": "lectures/05-monitoring-reliability.html",
-    "title": "5 · Monitoring and reliability",
-    "section": "",
-    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "5 · Monitoring and reliability"
-    ]
-  },
-  {
-    "objectID": "lectures/05-monitoring-reliability.html#three-things-to-monitor",
-    "href": "lectures/05-monitoring-reliability.html#three-things-to-monitor",
-    "title": "5 · Monitoring and reliability",
-    "section": "Three things to monitor",
-    "text": "Three things to monitor\n\nSystem health — the model is serving at all (latency, error rate, availability). Same as any other service.\nData drift — the features coming in look different from training data. Classical KS test, population stability index (PSI), feature distribution plots.\nModel drift — predictions look different from training. Either the world changed, or the data pipeline broke.\n\nPlus, when ground truth is available (eventually):\n\nPerformance decay — the model’s actual accuracy on recent labelled data. Delayed, but the only direct measure.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "5 · Monitoring and reliability"
-    ]
-  },
-  {
-    "objectID": "lectures/05-monitoring-reliability.html#drift-detection-in-two-lines",
-    "href": "lectures/05-monitoring-reliability.html#drift-detection-in-two-lines",
-    "title": "5 · Monitoring and reliability",
-    "section": "Drift detection in two lines",
-    "text": "Drift detection in two lines\nfrom evidently.report import Report\nfrom evidently.metrics import DataDriftPreset\n\nreport = Report(metrics=[DataDriftPreset()])\nreport.run(reference_data=X_train, current_data=X_recent)\nreport.save_html(\"drift_report.html\")\nCaveats: drift != performance drop. A feature can drift without any accuracy loss, and performance can drop without any visible drift (if the drift is in features you don’t monitor).",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "5 · Monitoring and reliability"
-    ]
-  },
-  {
-    "objectID": "lectures/05-monitoring-reliability.html#alert-design",
-    "href": "lectures/05-monitoring-reliability.html#alert-design",
-    "title": "5 · Monitoring and reliability",
-    "section": "Alert design",
-    "text": "Alert design\nThree failure modes of ML alerts:\n\nToo noisy — alerts fire on every minor fluctuation; engineers mute them; real issues get missed.\nToo silent — alerts only fire on catastrophic failures; the model quietly degrades for weeks.\nAlert-but-no-action — an alert exists but nobody owns the response. The alert fires, no one acts.\n\nRules of thumb: alert on weekly aggregates, not hourly fluctuations; every alert must have a runbook; every alert must have an owner.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "5 · Monitoring and reliability"
-    ]
-  },
-  {
-    "objectID": "lectures/05-monitoring-reliability.html#rollback-and-retraining",
-    "href": "lectures/05-monitoring-reliability.html#rollback-and-retraining",
-    "title": "5 · Monitoring and reliability",
-    "section": "Rollback and retraining",
-    "text": "Rollback and retraining\nWhen drift triggers an alert:\n\nInvestigate: is this a real distribution shift, or a data pipeline bug upstream?\nIf bug: fix upstream, don’t retrain.\nIf real shift: retrain on recent data, A/B test the new model, canary deploy, promote.\n\nRollback must be a single operation (one command, one button). If “rolling back” means recompiling a model or rebuilding a container, you don’t have rollback.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "5 · Monitoring and reliability"
-    ]
-  },
-  {
-    "objectID": "lectures/05-monitoring-reliability.html#return",
-    "href": "lectures/05-monitoring-reliability.html#return",
-    "title": "5 · Monitoring and reliability",
-    "section": "Return",
-    "text": "Return\nTo course home · or try Lab 1 · Config-driven training pipeline",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "5 · Monitoring and reliability"
-    ]
-  },
-  {
-    "objectID": "resources.html",
-    "href": "resources.html",
-    "title": "Resources",
-    "section": "",
-    "text": "Chip Huyen, Designing Machine Learning Systems (O’Reilly, 2022). The modern reference. Opinionated, practical.\nMark Treveil et al., Introducing MLOps (O’Reilly, 2020). Short, approachable overview.\nVille Tuulos, Effective Data Science Infrastructure (Manning, 2022). From a Netflix / Outerbounds background.\nGoogle, Machine Learning Ops (SRE-style guide). https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#canonical-references",
-    "href": "resources.html#canonical-references",
-    "title": "Resources",
-    "section": "",
-    "text": "Chip Huyen, Designing Machine Learning Systems (O’Reilly, 2022). The modern reference. Opinionated, practical.\nMark Treveil et al., Introducing MLOps (O’Reilly, 2020). Short, approachable overview.\nVille Tuulos, Effective Data Science Infrastructure (Manning, 2022). From a Netflix / Outerbounds background.\nGoogle, Machine Learning Ops (SRE-style guide). https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#tool-reference-one-per-category",
-    "href": "resources.html#tool-reference-one-per-category",
-    "title": "Resources",
-    "section": "Tool reference (one per category)",
-    "text": "Tool reference (one per category)\n\n\n\nCategory\nOpen-source default\nManaged alternative\n\n\n\n\nExperiment tracking\nMLflow\nWeights & Biases\n\n\nData versioning\nDVC\nLakeFS, Dolt\n\n\nPipeline orchestration\nPrefect\nAirflow (also open)\n\n\nModel serving\nFastAPI + Uvicorn\nBentoML, Seldon, KServe\n\n\nContainerization\nDocker + Compose\nKubernetes, ECS, GKE\n\n\nMonitoring\nEvidently\nArize, Fiddler\n\n\nFeature store\nFeast\nTecton, SageMaker FS\n\n\nCI/CD\nGitHub Actions / GitLab CI\nCircleCI, Jenkins\n\n\n\nOpinionated starter stack: MLflow + DVC + Prefect + FastAPI + Docker + Evidently + GitHub Actions. Self-hostable, reasonable defaults, ~2 weeks to stand up for a small team.",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#patterns-not-tools",
-    "href": "resources.html#patterns-not-tools",
-    "title": "Resources",
-    "section": "Patterns, not tools",
-    "text": "Patterns, not tools\n\nThe Hidden Technical Debt paper (Sculley et al., NIPS 2015). The founding document of MLOps.\nCD4ML: https://martinfowler.com/articles/cd4ml.html. The Fowler-style write-up of continuous delivery for ML.\nMLOps maturity model (Microsoft): https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/mlops-maturity-model",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#related-airina-courses",
-    "href": "resources.html#related-airina-courses",
-    "title": "Resources",
-    "section": "Related AIRINA courses",
-    "text": "Related AIRINA courses\n\nMachine Learning — what runs inside the stack\nDeep Learning — GPU serving adds complexity\nNLP — LLM serving is its own sub-discipline",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#exercises",
-    "href": "resources.html#exercises",
-    "title": "Resources",
-    "section": "Exercises",
-    "text": "Exercises\n\nTake your favourite notebook from the ML course. Refactor it into a config-driven pipeline (config.yaml + four src/ scripts).\nWrap the model in a FastAPI endpoint. Add input validation, structured logging, and a /health route. Dockerise.\nDeploy the container to a free tier (Fly.io, Render, Railway). Hit it with 1000 requests, record latency distribution.\nAdd drift detection with Evidently. Simulate a feature-distribution shift. Confirm the alert fires.",
-    "crumbs": [
-      "Overview",
-      "Resources"
+      "Overview"
     ]
   },
   {
@@ -691,6 +175,554 @@
       "Overview",
       "Labs",
       "Lab 1 · Config-driven training pipeline"
+    ]
+  },
+  {
+    "objectID": "resources.html",
+    "href": "resources.html",
+    "title": "Resources",
+    "section": "",
+    "text": "Chip Huyen, Designing Machine Learning Systems (O’Reilly, 2022). The modern reference. Opinionated, practical.\nMark Treveil et al., Introducing MLOps (O’Reilly, 2020). Short, approachable overview.\nVille Tuulos, Effective Data Science Infrastructure (Manning, 2022). From a Netflix / Outerbounds background.\nGoogle, Machine Learning Ops (SRE-style guide). https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#canonical-references",
+    "href": "resources.html#canonical-references",
+    "title": "Resources",
+    "section": "",
+    "text": "Chip Huyen, Designing Machine Learning Systems (O’Reilly, 2022). The modern reference. Opinionated, practical.\nMark Treveil et al., Introducing MLOps (O’Reilly, 2020). Short, approachable overview.\nVille Tuulos, Effective Data Science Infrastructure (Manning, 2022). From a Netflix / Outerbounds background.\nGoogle, Machine Learning Ops (SRE-style guide). https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#tool-reference-one-per-category",
+    "href": "resources.html#tool-reference-one-per-category",
+    "title": "Resources",
+    "section": "Tool reference (one per category)",
+    "text": "Tool reference (one per category)\n\n\n\nCategory\nOpen-source default\nManaged alternative\n\n\n\n\nExperiment tracking\nMLflow\nWeights & Biases\n\n\nData versioning\nDVC\nLakeFS, Dolt\n\n\nPipeline orchestration\nPrefect\nAirflow (also open)\n\n\nModel serving\nFastAPI + Uvicorn\nBentoML, Seldon, KServe\n\n\nContainerization\nDocker + Compose\nKubernetes, ECS, GKE\n\n\nMonitoring\nEvidently\nArize, Fiddler\n\n\nFeature store\nFeast\nTecton, SageMaker FS\n\n\nCI/CD\nGitHub Actions / GitLab CI\nCircleCI, Jenkins\n\n\n\nOpinionated starter stack: MLflow + DVC + Prefect + FastAPI + Docker + Evidently + GitHub Actions. Self-hostable, reasonable defaults, ~2 weeks to stand up for a small team.",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#patterns-not-tools",
+    "href": "resources.html#patterns-not-tools",
+    "title": "Resources",
+    "section": "Patterns, not tools",
+    "text": "Patterns, not tools\n\nThe Hidden Technical Debt paper (Sculley et al., NIPS 2015). The founding document of MLOps.\nCD4ML: https://martinfowler.com/articles/cd4ml.html. The Fowler-style write-up of continuous delivery for ML.\nMLOps maturity model (Microsoft): https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/mlops-maturity-model",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#related-airina-courses",
+    "href": "resources.html#related-airina-courses",
+    "title": "Resources",
+    "section": "Related AIRINA courses",
+    "text": "Related AIRINA courses\n\nMachine Learning — what runs inside the stack\nDeep Learning — GPU serving adds complexity\nNLP — LLM serving is its own sub-discipline",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#exercises",
+    "href": "resources.html#exercises",
+    "title": "Resources",
+    "section": "Exercises",
+    "text": "Exercises\n\nTake your favourite notebook from the ML course. Refactor it into a config-driven pipeline (config.yaml + four src/ scripts).\nWrap the model in a FastAPI endpoint. Add input validation, structured logging, and a /health route. Dockerise.\nDeploy the container to a free tier (Fly.io, Render, Railway). Hit it with 1000 requests, record latency distribution.\nAdd drift detection with Evidently. Simulate a feature-distribution shift. Confirm the alert fires.",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "lectures/05-monitoring-reliability.html",
+    "href": "lectures/05-monitoring-reliability.html",
+    "title": "5 · Monitoring and reliability",
+    "section": "",
+    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Monitoring and reliability"
+    ]
+  },
+  {
+    "objectID": "lectures/05-monitoring-reliability.html#three-things-to-monitor",
+    "href": "lectures/05-monitoring-reliability.html#three-things-to-monitor",
+    "title": "5 · Monitoring and reliability",
+    "section": "Three things to monitor",
+    "text": "Three things to monitor\n\nSystem health — the model is serving at all (latency, error rate, availability). Same as any other service.\nData drift — the features coming in look different from training data. Classical KS test, population stability index (PSI), feature distribution plots.\nModel drift — predictions look different from training. Either the world changed, or the data pipeline broke.\n\nPlus, when ground truth is available (eventually):\n\nPerformance decay — the model’s actual accuracy on recent labelled data. Delayed, but the only direct measure.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Monitoring and reliability"
+    ]
+  },
+  {
+    "objectID": "lectures/05-monitoring-reliability.html#drift-detection-in-two-lines",
+    "href": "lectures/05-monitoring-reliability.html#drift-detection-in-two-lines",
+    "title": "5 · Monitoring and reliability",
+    "section": "Drift detection in two lines",
+    "text": "Drift detection in two lines\nfrom evidently.report import Report\nfrom evidently.metrics import DataDriftPreset\n\nreport = Report(metrics=[DataDriftPreset()])\nreport.run(reference_data=X_train, current_data=X_recent)\nreport.save_html(\"drift_report.html\")\nCaveats: drift != performance drop. A feature can drift without any accuracy loss, and performance can drop without any visible drift (if the drift is in features you don’t monitor).",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Monitoring and reliability"
+    ]
+  },
+  {
+    "objectID": "lectures/05-monitoring-reliability.html#alert-design",
+    "href": "lectures/05-monitoring-reliability.html#alert-design",
+    "title": "5 · Monitoring and reliability",
+    "section": "Alert design",
+    "text": "Alert design\nThree failure modes of ML alerts:\n\nToo noisy — alerts fire on every minor fluctuation; engineers mute them; real issues get missed.\nToo silent — alerts only fire on catastrophic failures; the model quietly degrades for weeks.\nAlert-but-no-action — an alert exists but nobody owns the response. The alert fires, no one acts.\n\nRules of thumb: alert on weekly aggregates, not hourly fluctuations; every alert must have a runbook; every alert must have an owner.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Monitoring and reliability"
+    ]
+  },
+  {
+    "objectID": "lectures/05-monitoring-reliability.html#rollback-and-retraining",
+    "href": "lectures/05-monitoring-reliability.html#rollback-and-retraining",
+    "title": "5 · Monitoring and reliability",
+    "section": "Rollback and retraining",
+    "text": "Rollback and retraining\nWhen drift triggers an alert:\n\nInvestigate: is this a real distribution shift, or a data pipeline bug upstream?\nIf bug: fix upstream, don’t retrain.\nIf real shift: retrain on recent data, A/B test the new model, canary deploy, promote.\n\nRollback must be a single operation (one command, one button). If “rolling back” means recompiling a model or rebuilding a container, you don’t have rollback.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Monitoring and reliability"
+    ]
+  },
+  {
+    "objectID": "lectures/05-monitoring-reliability.html#return",
+    "href": "lectures/05-monitoring-reliability.html#return",
+    "title": "5 · Monitoring and reliability",
+    "section": "Return",
+    "text": "Return\nTo course home · or try Lab 1 · Config-driven training pipeline",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Monitoring and reliability"
+    ]
+  },
+  {
+    "objectID": "lectures/01-what-mlops-solves.html",
+    "href": "lectures/01-what-mlops-solves.html",
+    "title": "1 · What MLOps actually solves",
+    "section": "",
+    "text": "A model that scores 0.92 ROC-AUC in a Jupyter notebook is not yet a product. Something has to happen between that notebook and a running system that:\n\ngives predictions to users at low latency,\nstays accurate as the world drifts,\ncan be re-trained, versioned, and rolled back,\nhas observable behaviour (logs, metrics, alerts),\nsurvives the data scientist leaving for a different company.\n\nMLOps is the discipline that closes that gap.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "1 · What MLOps actually solves"
+    ]
+  },
+  {
+    "objectID": "lectures/01-what-mlops-solves.html#the-core-problem",
+    "href": "lectures/01-what-mlops-solves.html#the-core-problem",
+    "title": "1 · What MLOps actually solves",
+    "section": "",
+    "text": "A model that scores 0.92 ROC-AUC in a Jupyter notebook is not yet a product. Something has to happen between that notebook and a running system that:\n\ngives predictions to users at low latency,\nstays accurate as the world drifts,\ncan be re-trained, versioned, and rolled back,\nhas observable behaviour (logs, metrics, alerts),\nsurvives the data scientist leaving for a different company.\n\nMLOps is the discipline that closes that gap.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "1 · What MLOps actually solves"
+    ]
+  },
+  {
+    "objectID": "lectures/01-what-mlops-solves.html#three-gaps-concretely",
+    "href": "lectures/01-what-mlops-solves.html#three-gaps-concretely",
+    "title": "1 · What MLOps actually solves",
+    "section": "Three gaps, concretely",
+    "text": "Three gaps, concretely\n\nGap 1 · Reproducibility\nSix months after training, can you regenerate the exact same model from the exact same data? If the answer involves “let me ask the data scientist” or “I think we used version 0.24 of scikit-learn”, you have a reproducibility gap.\nThe cost of skipping: every re-training is a mystery; debugging prod issues requires time travel; compliance audits are impossible.\nMinimum-viable fix: pin all dependencies (requirements.txt with exact versions), hash the training data, log the exact command and its environment with each run.\n\n\nGap 2 · Operationalisation\nA trained model is a pkl file. A product is an API, a dashboard, a batch job — something consumers interact with. Taking one to the other means:\n\ncontainerising the model + its dependencies,\nexposing a prediction interface (REST, gRPC, batch SQL),\nhandling load, authentication, errors.\n\nThe cost of skipping: models never leave the data scientist’s laptop; the business can’t use them.\nMinimum-viable fix: wrap model.predict() in a FastAPI route, containerise, deploy behind a reverse proxy.\n\n\nGap 3 · Monitoring and iteration\nA deployed model’s accuracy decays silently. User behaviour shifts, upstream data pipelines change, seasonal effects kick in. Without monitoring, you discover model failure from user complaints — months late.\nThe cost of skipping: silent accuracy decay; the model quietly becomes useless.\nMinimum-viable fix: log every prediction with its features; compute daily/weekly drift metrics on features and predictions; alert on threshold breaches.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "1 · What MLOps actually solves"
+    ]
+  },
+  {
+    "objectID": "lectures/01-what-mlops-solves.html#who-this-serves",
+    "href": "lectures/01-what-mlops-solves.html#who-this-serves",
+    "title": "1 · What MLOps actually solves",
+    "section": "Who this serves",
+    "text": "Who this serves\nDifferent teams need different depth. A rough map:\n\n\n\n\n\n\n\nRole\nWhat they need from MLOps\n\n\n\n\nData scientist\nReproduce experiments; compare runs; share models\n\n\nML engineer\nAll of the above, plus: pipelines, serving, monitoring\n\n\nSRE / platform\nObservability, scalability, incident response\n\n\nRisk / compliance\nAudit trails, versioned decisions, explanations\n\n\n\nMost of MLOps serves the ML engineer, the role that quietly runs the show between data scientists and SREs.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "1 · What MLOps actually solves"
+    ]
+  },
+  {
+    "objectID": "lectures/01-what-mlops-solves.html#whats-not-mlops-common-confusion",
+    "href": "lectures/01-what-mlops-solves.html#whats-not-mlops-common-confusion",
+    "title": "1 · What MLOps actually solves",
+    "section": "What’s not MLOps (common confusion)",
+    "text": "What’s not MLOps (common confusion)\n\nModel selection — that’s ML.\nFeature engineering — that’s ML (but feature stores are MLOps).\nHyperparameter tuning — mostly ML, though tracking is MLOps.\nBusiness metric design — that’s product, not MLOps.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "1 · What MLOps actually solves"
+    ]
+  },
+  {
+    "objectID": "lectures/01-what-mlops-solves.html#next",
+    "href": "lectures/01-what-mlops-solves.html#next",
+    "title": "1 · What MLOps actually solves",
+    "section": "Next",
+    "text": "Next\n→ Lecture 2 · Experiment tracking",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "1 · What MLOps actually solves"
+    ]
+  },
+  {
+    "objectID": "lectures/03-reproducible-pipelines.html",
+    "href": "lectures/03-reproducible-pipelines.html",
+    "title": "3 · Reproducible pipelines",
+    "section": "",
+    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Reproducible pipelines"
+    ]
+  },
+  {
+    "objectID": "lectures/03-reproducible-pipelines.html#the-pattern",
+    "href": "lectures/03-reproducible-pipelines.html#the-pattern",
+    "title": "3 · Reproducible pipelines",
+    "section": "The pattern",
+    "text": "The pattern\nA training pipeline is a DAG of steps (ingest → clean → feature → train → evaluate → package), each step:\n\nconsuming named inputs,\nproducing named outputs,\nre-running only when its inputs or code change.\n\nThree conventions make it reproducible:\n\nConfig-driven: every parameter lives in a YAML/TOML file, never hard-coded.\nDeterministic: fixed random seeds, pinned environments, hashed data.\nIdempotent: running the pipeline twice on the same inputs produces identical outputs.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Reproducible pipelines"
+    ]
+  },
+  {
+    "objectID": "lectures/03-reproducible-pipelines.html#minimum-viable-tool-a-makefile-python-scripts",
+    "href": "lectures/03-reproducible-pipelines.html#minimum-viable-tool-a-makefile-python-scripts",
+    "title": "3 · Reproducible pipelines",
+    "section": "Minimum-viable tool: a Makefile + Python scripts",
+    "text": "Minimum-viable tool: a Makefile + Python scripts\n# Makefile\ndata/clean.parquet: data/raw.parquet src/clean.py config.yaml\n    python src/clean.py --config config.yaml\n\nfeatures/features.parquet: data/clean.parquet src/features.py config.yaml\n    python src/features.py --config config.yaml\n\nmodel.pkl: features/features.parquet src/train.py config.yaml\n    python src/train.py --config config.yaml\n\neval.json: model.pkl features/features.parquet src/evaluate.py\n    python src/evaluate.py\n\n.PHONY: all clean\nall: eval.json\nclean:\n    rm -rf data/clean.parquet features/ model.pkl eval.json\nmake all re-runs only what’s out of date. That’s 80% of what Airflow gives you.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Reproducible pipelines"
+    ]
+  },
+  {
+    "objectID": "lectures/03-reproducible-pipelines.html#when-make-is-not-enough",
+    "href": "lectures/03-reproducible-pipelines.html#when-make-is-not-enough",
+    "title": "3 · Reproducible pipelines",
+    "section": "When Make is not enough",
+    "text": "When Make is not enough\n\nSteps need to run on different machines (GPU, CPU, big-mem).\nYou need parallel fan-out (train 100 models in parallel).\nScheduled recurring runs (nightly, weekly).\nVisual DAG monitoring.\n\nThen reach for Airflow (classic), Prefect (modern), Dagster (typed), or Kubeflow (on Kubernetes).",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Reproducible pipelines"
+    ]
+  },
+  {
+    "objectID": "lectures/03-reproducible-pipelines.html#data-versioning",
+    "href": "lectures/03-reproducible-pipelines.html#data-versioning",
+    "title": "3 · Reproducible pipelines",
+    "section": "Data versioning",
+    "text": "Data versioning\nCode versioning is git. Data versioning is git-for-data:\n\nDVC — metadata in git, large files in object storage, hash-based.\nLakeFS — git-like operations on object stores, “branch” your dataset.\nPachyderm — data-centric pipelines, immutable commits.\n\nA pipeline that re-runs on “yesterday’s data” without pinning the version is a bug.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Reproducible pipelines"
+    ]
+  },
+  {
+    "objectID": "lectures/03-reproducible-pipelines.html#next",
+    "href": "lectures/03-reproducible-pipelines.html#next",
+    "title": "3 · Reproducible pipelines",
+    "section": "Next",
+    "text": "Next\n→ Lecture 4 · Deployment",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Reproducible pipelines"
+    ]
+  },
+  {
+    "objectID": "lectures/02-experiment-tracking.html",
+    "href": "lectures/02-experiment-tracking.html",
+    "title": "2 · Experiment tracking",
+    "section": "",
+    "text": "Two use cases, both important:\n\nComparison. You trained 40 model variants last week. Which one was best? On what metric? What hyperparameters did it use? Without tracking, this question is answered by scrolling through Slack.\nReproducibility. Six months later, regulators ask you to regenerate the exact predictions that denied someone a loan. You need the model’s weights and the data version and the preprocessing and the random seed.\n\nExperiment tracking solves both.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Experiment tracking"
+    ]
+  },
+  {
+    "objectID": "lectures/02-experiment-tracking.html#why-track",
+    "href": "lectures/02-experiment-tracking.html#why-track",
+    "title": "2 · Experiment tracking",
+    "section": "",
+    "text": "Two use cases, both important:\n\nComparison. You trained 40 model variants last week. Which one was best? On what metric? What hyperparameters did it use? Without tracking, this question is answered by scrolling through Slack.\nReproducibility. Six months later, regulators ask you to regenerate the exact predictions that denied someone a loan. You need the model’s weights and the data version and the preprocessing and the random seed.\n\nExperiment tracking solves both.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Experiment tracking"
+    ]
+  },
+  {
+    "objectID": "lectures/02-experiment-tracking.html#what-to-log",
+    "href": "lectures/02-experiment-tracking.html#what-to-log",
+    "title": "2 · Experiment tracking",
+    "section": "What to log",
+    "text": "What to log\n\n\n\n\n\n\n\nCategory\nExamples\n\n\n\n\nParams\nlearning rate, model type, random seed, feature set version\n\n\nMetrics\ntrain loss over time, validation accuracy, test ROC-AUC, PR-AUC\n\n\nArtifacts\ntrained model file, confusion matrix plot, feature importances\n\n\nEnvironment\nPython version, package versions (pip freeze), git commit SHA\n\n\nData refs\ndataset identifier + version hash, not the dataset itself\n\n\nNotes\nhuman-readable description of what you were trying\n\n\n\nRule of thumb: if a colleague asked “which run was that?” six months from now, could they find it in your tracker?",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Experiment tracking"
+    ]
+  },
+  {
+    "objectID": "lectures/02-experiment-tracking.html#the-minimum-viable-tracker",
+    "href": "lectures/02-experiment-tracking.html#the-minimum-viable-tracker",
+    "title": "2 · Experiment tracking",
+    "section": "The minimum-viable tracker",
+    "text": "The minimum-viable tracker\nBefore reaching for MLflow or W&B, you can implement 80% of the value with a runs/ directory:\n# experiment_log.py (illustrative — real version would use proper locking)\nimport json, hashlib, subprocess\nfrom pathlib import Path\nfrom datetime import datetime\n\ndef log_run(name, params, metrics, model_path=None):\n    run_id = datetime.utcnow().strftime(\"%Y%m%d-%H%M%S\") + \"-\" + name\n    run_dir = Path(\"runs\") / run_id\n    run_dir.mkdir(parents=True, exist_ok=True)\n\n    git_sha = subprocess.check_output([\"git\", \"rev-parse\", \"HEAD\"]).decode().strip()\n    env = subprocess.check_output([\"pip\", \"freeze\"]).decode()\n\n    (run_dir / \"run.json\").write_text(json.dumps({\n        \"name\": name, \"git_sha\": git_sha, \"params\": params, \"metrics\": metrics\n    }, indent=2))\n    (run_dir / \"requirements.txt\").write_text(env)\n    if model_path:\n        (run_dir / \"model.pkl\").write_bytes(Path(model_path).read_bytes())\n    return run_id\nThis covers params, metrics, artifacts, git SHA, and environment. What MLflow adds on top is a web UI to compare runs, a backend DB that scales past “my laptop”, and model-serving integration. Start with the directory; graduate to MLflow when you outgrow it.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Experiment tracking"
+    ]
+  },
+  {
+    "objectID": "lectures/02-experiment-tracking.html#mlflow-in-one-snippet",
+    "href": "lectures/02-experiment-tracking.html#mlflow-in-one-snippet",
+    "title": "2 · Experiment tracking",
+    "section": "MLflow in one snippet",
+    "text": "MLflow in one snippet\nimport mlflow\n\nmlflow.set_experiment(\"credit-default-v2\")\n\nwith mlflow.start_run(run_name=\"lightgbm-l1-reg\"):\n    mlflow.log_params({\"lr\": 0.05, \"n_estimators\": 500})\n    model = fit_model(...)\n    metrics = evaluate(model, ...)\n    mlflow.log_metrics(metrics)\n    mlflow.sklearn.log_model(model, \"model\")\nThat’s it. The UI at http://localhost:5000 (after mlflow ui) gives you comparison, searching, filtering.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Experiment tracking"
+    ]
+  },
+  {
+    "objectID": "lectures/02-experiment-tracking.html#pitfalls",
+    "href": "lectures/02-experiment-tracking.html#pitfalls",
+    "title": "2 · Experiment tracking",
+    "section": "Pitfalls",
+    "text": "Pitfalls\n\nLogging the dataset itself instead of a reference to a versioned dataset. Experiment logs balloon into TBs. Use DVC or LakeFS for data versioning; log the hash.\nNot logging the environment. Six months later pip install -r requirements.txt fails because scikit-learn==1.5 no longer builds on current Python.\nLogging too much. 400 metrics per run that no one looks at. Pick 5 metrics you actually use for decisions.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Experiment tracking"
+    ]
+  },
+  {
+    "objectID": "lectures/02-experiment-tracking.html#next",
+    "href": "lectures/02-experiment-tracking.html#next",
+    "title": "2 · Experiment tracking",
+    "section": "Next",
+    "text": "Next\n→ Lecture 3 · Reproducible pipelines",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Experiment tracking"
+    ]
+  },
+  {
+    "objectID": "lectures/04-deployment.html",
+    "href": "lectures/04-deployment.html",
+    "title": "4 · Deployment",
+    "section": "",
+    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Deployment"
+    ]
+  },
+  {
+    "objectID": "lectures/04-deployment.html#three-deployment-patterns",
+    "href": "lectures/04-deployment.html#three-deployment-patterns",
+    "title": "4 · Deployment",
+    "section": "Three deployment patterns",
+    "text": "Three deployment patterns\n\n\n\n\n\n\n\n\nPattern\nLatency\nExample\n\n\n\n\nReal-time API\n~10–100 ms\nCredit scoring at loan-application time\n\n\nBatch\nSeconds to hours\nNightly fraud scoring of yesterday’s transactions\n\n\nEmbedded\nMicroseconds\nOn-device recommendations in a mobile app\n\n\n\nChoose based on who consumes the predictions and how fast. Latency requirements drive everything else.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Deployment"
+    ]
+  },
+  {
+    "objectID": "lectures/04-deployment.html#real-time-with-fastapi-sketch",
+    "href": "lectures/04-deployment.html#real-time-with-fastapi-sketch",
+    "title": "4 · Deployment",
+    "section": "Real-time with FastAPI (sketch)",
+    "text": "Real-time with FastAPI (sketch)\n# serve.py\nfrom fastapi import FastAPI\nfrom pydantic import BaseModel\nimport joblib\nimport numpy as np\n\napp = FastAPI()\nmodel = joblib.load(\"model.pkl\")\n\nclass PredictRequest(BaseModel):\n    features: list[float]\n\n@app.post(\"/predict\")\ndef predict(req: PredictRequest) -&gt; dict:\n    x = np.array(req.features).reshape(1, -1)\n    proba = float(model.predict_proba(x)[0, 1])\n    return {\"probability\": proba, \"model_version\": \"credit-v2.3\"}\nAdd: authentication, input validation, timeout, rate limiting, logging. In production the above is a 10-line toy; the serving layer is often 10× the original model code.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Deployment"
+    ]
+  },
+  {
+    "objectID": "lectures/04-deployment.html#containerising",
+    "href": "lectures/04-deployment.html#containerising",
+    "title": "4 · Deployment",
+    "section": "Containerising",
+    "text": "Containerising\n# Dockerfile\nFROM python:3.11-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY serve.py model.pkl .\nCMD [\"uvicorn\", \"serve:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\"]\nBuild and run:\ndocker build -t credit-model:v2.3 .\ndocker run -p 8000:8000 credit-model:v2.3",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Deployment"
+    ]
+  },
+  {
+    "objectID": "lectures/04-deployment.html#what-production-grade-serving-adds",
+    "href": "lectures/04-deployment.html#what-production-grade-serving-adds",
+    "title": "4 · Deployment",
+    "section": "What production-grade serving adds",
+    "text": "What production-grade serving adds\n\nMultiple versions behind a proxy (shadow traffic, canary release, A/B).\nModel cache / warm-up to avoid cold-start.\nBatch inference fallback for high throughput.\nObservability — tracing, structured logs with request ID.\nHardware acceleration (ONNX Runtime, TorchServe, Triton).",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Deployment"
+    ]
+  },
+  {
+    "objectID": "lectures/04-deployment.html#next",
+    "href": "lectures/04-deployment.html#next",
+    "title": "4 · Deployment",
+    "section": "Next",
+    "text": "Next\n→ Lecture 5 · Monitoring and reliability",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Deployment"
+    ]
+  },
+  {
+    "objectID": "about.html",
+    "href": "about.html",
+    "title": "About this course",
+    "section": "",
+    "text": "A graduate-level or professional course on MLOps, delivered open-access by AIRINA Labs. The audience is practitioners who are shipping ML models to real users, or getting ready to.",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#scope-and-audience",
+    "href": "about.html#scope-and-audience",
+    "title": "About this course",
+    "section": "",
+    "text": "A graduate-level or professional course on MLOps, delivered open-access by AIRINA Labs. The audience is practitioners who are shipping ML models to real users, or getting ready to.",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#prerequisites",
+    "href": "about.html#prerequisites",
+    "title": "About this course",
+    "section": "Prerequisites",
+    "text": "Prerequisites\n\n\n\nTopic\nLevel needed\n\n\n\n\nMachine learning\nTrain a classifier end-to-end (see our ML course)\n\n\nPython\nFluent, including virtual envs\n\n\nShell / Git\nComfortable\n\n\nDocker\nFamiliar — we’ll review the essentials\n\n\nCloud / CI\nHelpful, not required",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#software",
+    "href": "about.html#software",
+    "title": "About this course",
+    "section": "Software",
+    "text": "Software\nLabs use common open-source tools. Pick one per category:\n\nExperiment tracking: MLflow (default), Weights & Biases, Neptune\nData / model versioning: DVC, LakeFS, Pachyderm\nPipelines: Airflow, Prefect, Dagster, or simple Python + config\nServing: FastAPI + Uvicorn, BentoML, Seldon, KServe\nMonitoring: Evidently AI, Prometheus + Grafana, Arize",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#tool-agnostic-stance",
+    "href": "about.html#tool-agnostic-stance",
+    "title": "About this course",
+    "section": "Tool-agnostic stance",
+    "text": "Tool-agnostic stance\nThis course doesn’t tell you which stack to use. Every real decision depends on team size, cloud provider, data volume, regulatory constraints, and in-house expertise. The lectures teach you the patterns so you can evaluate tool choices for yourself.",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#licence",
+    "href": "about.html#licence",
+    "title": "About this course",
+    "section": "Licence",
+    "text": "Licence\nContent: CC BY 4.0 · Code: MIT",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#citation",
+    "href": "about.html#citation",
+    "title": "About this course",
+    "section": "Citation",
+    "text": "Citation\n@misc{airina2026mlops,\n  title        = {MLOps},\n  author       = {{AIRINA Labs}},\n  year         = {2026},\n  howpublished = {\\url{https://airina-labs.github.io/mlops/}}\n}",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#related",
+    "href": "about.html#related",
+    "title": "About this course",
+    "section": "Related",
+    "text": "Related\n\nMachine Learning course — what runs inside the MLOps stack\nTDA · Linear Algebra with Julia — sister sites\nMLOps PDF notes (FR + EN) — self-contained textbook companion",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "exercises.html",
+    "href": "exercises.html",
+    "title": "Exercises",
+    "section": "",
+    "text": "The exercises are graded easy / medium / hard and tagged by lecture. Solutions sit behind an expandable Show solution fold — try to write yours down first. Items marked open have no single correct answer; a satisfactory response is graded on the quality of the argument, not a numeric match.",
+    "crumbs": [
+      "Overview",
+      "Exercises"
+    ]
+  },
+  {
+    "objectID": "exercises.html#the-bank",
+    "href": "exercises.html#the-bank",
+    "title": "Exercises",
+    "section": "The bank",
+    "text": "The bank\n\nExercise 01 · Lecture 1 — What MLOps solves · easy · conceptual\nName three dysfunctions that MLOps aims to prevent in an ML organisation.\n\n\nShow solution\n\n\nThe “works-on-my-notebook” problem. A model trained on a researcher’s laptop with hand-copied data and uncommitted preprocessing cannot be reproduced by anyone else. MLOps answer: pinned dependencies, versioned data, containerised training environment.\nSilent drift in production. A deployed model slowly degrades because input data distribution shifted, but no one notices until an exec sees the dashboard. MLOps answer: input/output monitoring, drift alerts, automatic retraining triggers.\nRetraining spaghetti. A new team member cannot retrain last month’s model — the data is gone, the code is in a commit that was force-pushed over, the hyperparameters are in someone’s Slack. MLOps answer: experiment tracking, data versioning, model registry with full provenance.\n\nCommon thread. Research code optimises for a single successful experiment; production code optimises for the hundredth successful experiment run by someone who wasn’t there for the first. MLOps is the gap between the two.\n\n\n\nExercise 02 · Lecture 1 — What MLOps solves · medium · pattern\nCompare a “research artifact” and a “production model” along three dimensions: who can reproduce it, how it is versioned, and how failures are discovered.\n\n\nShow solution\n\n\n\n\n\n\n\n\n\n\nResearch artifact\nProduction model\n\n\n\n\nReproducibility\nThe author (maybe), on their machine, for the next week\nAny engineer on the team, from any machine, for the lifetime of the project\n\n\nVersioning\nJupyter notebook in Dropbox; data in a file called data_final_v3_use_this_one.csv\nGit-tracked code + DVC/LakeFS-tracked data + model registry + container image hash\n\n\nFailure discovery\nThe author runs the notebook and sees broken output\nMonitoring alert fires; on-call paged; dashboard shows the regression; postmortem required\n\n\n\nReading this as a maturity ladder. A team’s MLOps maturity is roughly: notebook \\to versioned code only \\to versioned code + data \\to experiment tracking \\to model registry + CI/CD \\to monitoring + rollback. Most teams stop at step 3 and then regret it when a model misbehaves in production six months later.\n\n\n\nExercise 03 · Lecture 2 — Experiment tracking · easy · tooling\nWhat are the minimum useful things to log per training run (e.g., in MLflow / Weights & Biases)? List five, in order of importance.\n\n\nShow solution\n\n\nHyperparameters — learning rate, batch size, architecture, random seed, dataset version. Without these you cannot know why a run performed how it did.\nMetrics across training — training/validation loss per epoch, final test metrics. Captures the trajectory, not just the endpoint; essential for diagnosing overfitting or non-convergence.\nModel artifact — serialised weights + a text description of the architecture. Without this, a successful run is irreproducible.\nCode version — git SHA (and a dirty-flag if the working tree had uncommitted changes). Without this, “I ran it this way” has no meaning.\nData version — dataset hash or DVC pointer, ideally with a schema summary (feature names, row count, label distribution). Without this, a “good” training run is unverifiable even with the exact same code.\n\nBonus sixth. System metrics — GPU memory, wall time, peak RAM. Essential for cost accounting and for debugging OOM failures.\nWhat NOT to log. Raw predictions for every training example at every epoch (bloats storage; use samples). Internal activations without a reason (same). Individual gradient tensors (same). The log is for diagnosis of failures, not for everyone’s hypothetical future curiosity.\n\n\n\nExercise 04 · Lecture 3 — Reproducible pipelines · medium · comparison\nCompare Airflow, Dagster, and Prefect on three axes: abstraction level, local-vs-production dev experience, and failure semantics.\n\n\nShow solution\n\n\n\n\n\n\n\n\n\n\n\nAirflow\nDagster\nPrefect\n\n\n\n\nAbstraction\nDAG of tasks (Operators) — operational focus, “what runs when”\nSoftware-defined assets + ops — data-aware, “what data you produce”\nFlows of tasks — simpler model closer to pure Python, “a pipeline is a function”\n\n\nLocal dev\nPainful — needs scheduler + webserver + metadata DB locally\nSmooth — dagster dev runs everything with live reload\nSmooth — plain Python functions decorated with @flow\n\n\nFailure semantics\nTask retries, SLAs, SLAs via sensors; very operational. Task-level\nPartition-level retries, asset materialisation tracking, data checks built in\nAutomatic retries, states, and recovery by default\n\n\n\nPick. Airflow for traditional ETL in a mature data team (“we already run Airflow”). Dagster for ML pipelines where data assets are first-class (feature tables, model artifacts) — asset tracking becomes lineage for free. Prefect for Python-heavy teams wanting “orchestration as a library,” minimum conceptual overhead.\nMLOps-specific caveat. Pure DAG tools are weak on data versioning and experiment tracking — they orchestrate but don’t understand “this run produced version 3 of feature_table.” MLOps stacks pair the orchestrator with DVC/LakeFS for data and MLflow/W&B for experiments. Dagster is unique in handling more of it natively.\n\n\n\nExercise 05 · Lecture 3 — Reproducible pipelines · hard · lineage\nWhat is data lineage, and why does it matter for ML operations? Describe one concrete failure mode that lineage prevents.\n\n\nShow solution\n\nData lineage. The recorded provenance of every data asset: for each table / file / feature, you can answer “what upstream data and code produced this, and what downstream artefacts depend on it?” Implemented via: pipeline metadata (DAG node \\to asset), content-hashing of inputs/outputs, dataset version pins, and model-registry entries that cite their training data version.\nWhy it matters for MLOps. 1. Reproducing a model exactly. Without lineage, “this model was trained on features_v12” tells you nothing if features_v12 can no longer be reconstructed. 2. Impact analysis before changes. If I change the definition of feature X, which models downstream need retraining? 3. Root-cause analysis after failures. A production model regressed. Was it a data change, a code change, or input drift? Lineage lets you walk the graph.\nConcrete prevented failure. Someone deprecates a legacy feature-engineering job and deletes its output table. Three weeks later, a model in production retrains and silently fails because its scheduled retraining pipeline still expects that table. Without lineage: the feature’s downstream dependents are unknown; deletion goes through unchallenged. With lineage: the deprecation is blocked (or at least surfaced) because the lineage graph shows the table has live downstream consumers. This exact pattern caused several widely-publicised outages at major companies around 2020-2024.\n\n\n\nExercise 06 · Lecture 4 — Deployment · medium · architecture\nCompare batch prediction and real-time (online) serving for an ML model. Name three trade-offs.\n\n\nShow solution\n\n\n\n\n\n\n\n\n\n\nBatch\nReal-time\n\n\n\n\nLatency\nMinutes to hours per run\nMilliseconds per request\n\n\nThroughput\nVery high (whole dataset per run)\nBounded by request rate × compute per request\n\n\nInfrastructure\nScheduled job (Airflow / cron) + object storage\nService (FastAPI / Triton) + load balancer + autoscaler\n\n\nFreshness\nAs stale as the last batch\nNear real-time (feature freshness is the bottleneck)\n\n\nDebugging\nEasy — rerun the batch\nHard — must capture request + response + feature state at serving time\n\n\nModel complexity\nCan be arbitrary — compute is amortised\nMust fit latency budget; often distill / quantise\n\n\n\nThree trade-offs: 1. Freshness vs cost. Real-time is fresher but much more expensive per prediction; batch wins on $/prediction when freshness tolerance is \\ge one hour. 2. Complexity vs latency. Large models are easy to run in batch; real-time serving forces model compression, caching, or hybrid (batch pre-compute + real-time retrieval). 3. Feature consistency. Real-time needs point-in-time-correct features — the same values a training batch would have seen at that time. This is the feature store problem. Batch avoids it because the entire pipeline runs atomically.\nHybrid default for medium-latency tasks. Pre-compute candidate predictions (or embeddings) in batch; look up and rerank in real-time. Best of both when users accept 1-hour-stale predictions.\n\n\n\nExercise 07 · Lecture 4 — Deployment · medium · release\nExplain the difference between canary release, shadow deployment, and A/B test for an ML model. When would you use each?\n\n\nShow solution\n\n\nCanary release. Deploy the new model to a small fraction of real traffic (1%, 5%); monitor key metrics; gradually ramp up if stable. Rollback is cheap because traffic is partitioned. Use when: you have confidence the new model is at least as good and you want to catch unforeseen production issues.\nShadow deployment. Deploy the new model side-by-side with the old. Route 100% of traffic through both, but only serve the old model’s response to users. Compare predictions offline. No user impact. Use when: you want to measure the new model’s behaviour on real traffic without any risk, especially for models where the loss function at serving time is ambiguous.\nA/B test. Partition users into control (old model) and treatment (new model) groups; measure user-level outcomes over a statistically powered window. Decide via a frequentist or Bayesian test. Use when: you need to prove the new model is better on business metrics, not just equivalent on model-level metrics.\n\nCommon staging. Shadow \\to canary \\to A/B test \\to full rollout. Shadow catches crashes and distribution shifts; canary catches operational issues at scale; A/B test establishes business value.\nClassic mistake. Skipping shadow and going straight to a 50/50 A/B test — if the new model is broken (e.g., returns wrong predictions on a key feature type), 50% of users suffer until the test ends. Always shadow first for new architectures.\n\n\n\nExercise 08 · Lecture 5 — Monitoring and reliability · medium · drift\nDistinguish data drift and concept drift. Give one example of each and name a detector for each.\n\n\nShow solution\n\n\nData drift (also covariate shift). The distribution p(x) of inputs changes while the relationship p(y|x) stays the same. Example: a fraud model receives fewer transactions from Europe and more from Asia because of a marketing campaign; the input mix shifts. Detector: distributional distance (Kolmogorov–Smirnov per feature; population-stability index PSI; Wasserstein for continuous features; chi-square for categorical).\nConcept drift. p(y|x) itself changes — the “right answer” given x is different now. Example: a fraud model trained in 2024 misses 2026 fraud patterns because fraudsters evolved. Detector: direct — monitor the model’s live performance on ground-truth labels (requires labels, which may be delayed). Indirect — residual-based tests (model’s confidence vs observed outcome frequency diverges).\n\nWhy the distinction matters. Data drift can sometimes be fixed by weight-reweighing or domain adaptation without retraining. Concept drift requires new labeled data and retraining — there is no shortcut when the target function changes.\nCommon bug. Attributing concept drift to data drift and “fixing” it by rebalancing features. The model still misses the new fraud patterns because the signal is in the inputs the model never learned to use; rebalancing doesn’t teach it. Always check ground-truth performance before deciding drift is just distributional.\n\n\n\nExercise 09 · Lecture 5 — Monitoring and reliability · hard · metrics\nBeyond prediction accuracy, name five things to monitor for an ML service in production. For each, say what failure it catches.\n\n\nShow solution\n\n\nRequest latency (p50, p95, p99). Catches: infrastructure regressions, slow dependencies (feature store), model slowness after a deploy. Alert on p95 exceeding SLO.\nError rate. 5xx responses, timeouts, out-of-memory exceptions. Catches: crashes, bugs, degraded dependencies.\nInput-feature distributions (per-feature statistics over time). Catches: data drift, pipeline breakage upstream (feature became constant / null), schema violations.\nPrediction distribution. The histogram of model outputs, aggregated over time. Catches: silent model regression where the model learned to predict a constant, calibration drift, or a stale model receiving inputs it wasn’t trained on.\nGround-truth metric lag. When labels eventually arrive, the lagged accuracy / AUC on real outcomes. Catches: concept drift, Simpson’s-paradox regressions where slice-level accuracy declines while overall holds steady.\n\nBonus sixth. Per-slice metrics. Overall accuracy can hide dramatic regressions on specific user segments (country, device, session length). Monitoring top-k slices separately is standard for consumer products.\nWhat NOT to over-monitor. Model activations, gradient norms, internal attention weights at serving time. They rarely give actionable signal and add latency for logging. Capture them at scheduled debug sessions, not in the hot path.\n\n\n\nExercise 10 · Lecture 5 — Monitoring and reliability · medium · SLO\nDefine SLO, SLI, and error budget. Give a concrete example for a recommendation-serving ML service.\n\n\nShow solution\n\n\nSLI (Service Level Indicator). A measurable quantity: e.g., “fraction of requests served under 100 ms” or “fraction of requests returning a non-error response.” Takes values in [0, 1].\nSLO (Service Level Objective). A target for an SLI over a time window: “99% of requests served under 100 ms, measured over 28 days.”\nError budget. The allowable violation of the SLO: 1 - \\text{SLO}. For a 99% SLO, you have 1% error budget. Translate to minutes: 1\\% \\times 28 \\text{ days} = 6.7 hours of SLO-violating time allowed per 28-day window.\n\nExample for recommendation serving. SLO: “99.5% of requests return a valid recommendation in under 150 ms, measured over 28 days.” SLI: fraction of requests meeting both the 150 ms and the non-error criterion. Error budget: 0.5% × 28 days \\approx 3.4 hours of violation.\nWhy it’s useful. The error budget is a release velocity dial. If you’ve consumed less than your budget, you can take more risks (deploy new models faster, experiment). If you’ve exhausted the budget, deployments are frozen until the next window. This gives both reliability engineering and product sides a shared metric — nobody has to argue “the product team wants speed; SRE wants stability” in the abstract.\nML-specific wrinkle. Besides latency and error rate, SLO can include model-quality SLIs: “95% of predictions have confidence \\ge 0.5” or “model’s AUC on the latest labeled batch is \\ge 0.85.” The latter couples SLO to ground-truth performance — rare but increasingly common in mature stacks.\n\n\n\nExercise 11 · Lecture 5 — Monitoring and reliability · easy · practice\nYou deployed a new model yesterday. The ground-truth-based accuracy monitor drops 3 points overnight. What are the three things you check first?\n\n\nShow solution\n\n\nIs the new model actually serving traffic? Confirm the deployment went through. Sometimes a half-rolled-out canary gets rolled back silently, or the config points to the wrong model version. Check model-version-tag in logged requests.\nHas input distribution changed? Pull the feature distributions for yesterday vs the day before. If inputs shifted dramatically, the “model regression” is actually data drift that happened to coincide with the deploy. Tell the on-call that the model isn’t at fault.\nIs the ground-truth label data fresh? Labels often lag (returns, disputes). If the accuracy drop corresponds to a window where label collection changed (holiday weekend, new label source), the metric is wrong, not the model. Verify label-collection pipeline SLA.\n\nIf all three are negative, roll back the model immediately — the new model is probably causing the regression. Revisit after the on-call window closes; don’t try to debug novel models at 3 AM.\nLesson. Correlation is not causation even for ML deploys. The failure is almost always one of (a) rollout bug, (b) data drift, (c) label pipeline issue — not (d) “the new model is bad in production in a way it wasn’t in staging.” But if the first three check out, assume (d) and roll back.\n\n\n\nExercise 12 · Lab 1 — Config-driven pipeline · easy · practice\nIn the config-driven pipeline lab, which parameters belong in the YAML config and which stay in the code? Give one example of each and the rule you’d follow.\n\n\nShow solution\n\nIn the config (YAML / TOML): - Hyperparameters tuned per run — learning rate, batch size, model dimensions. - Data paths and versions — input dataset location, output model location. - Resource parameters — number of workers, GPU IDs, memory limits. - Experiment metadata — run name, tags, seed.\nIn the code: - Algorithm structure — model class, loss function, training loop. - Pipeline logic — the order of steps, control flow, error handling. - Framework version pins — these go in requirements.txt / pyproject.toml, not YAML.\nRule. “What varies between runs goes in the config; what makes something this pipeline goes in the code.” If you can imagine a reasonable experiment where the parameter changes, it’s a config. If it’s a change from “training a classifier” to “training a regression model,” it’s code.\nCommon bug. Over-config’d pipelines where every tiny setting is a YAML entry — the config file becomes a 500-line labyrinth, half the fields are defaulted-and-never-used, and the barrier to a new user is parsing the config, not understanding the model. If a parameter is never varied, it doesn’t need to be a config field. Hardcode and delete.\nConfig framework picks. Hydra for ML (hierarchical configs, overrides, structured validation). Pydantic for strict schema validation. Plain YAML + argparse for small projects; the dependency overhead of Hydra isn’t worth it under 100 lines of config.\n\n\n\nReturn to the course home.",
+    "crumbs": [
+      "Overview",
+      "Exercises"
     ]
   }
 ]

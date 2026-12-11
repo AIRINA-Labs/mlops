@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Beyond accuracy: latency, error rate, input-feature distributions, SLO/error-budget thinking, data vs concept drift, the observability stack, incident response, and retraining triggers for ML services in production.">
 
 <title>5 · Monitoring and reliability – MLOps — AIRINA Labs</title>
 <style>
@@ -85,9 +86,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-c36e5510a9883e0173856dce3fa20177.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-8257bcfefb53ce571a305e9cff3adb0f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-c36e5510a9883e0173856dce3fa20177.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-78089faa40d358c8e51550ff2f24e814.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-a8b0219742e85bcefcb71ef9e5640123.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-78089faa40d358c8e51550ff2f24e814.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -116,7 +117,53 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 <style>html{ scroll-behavior: smooth; }</style>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
 
+  <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
+  <script>document.addEventListener("DOMContentLoaded", function () {
+ var mathElements = document.getElementsByClassName("math");
+ var macros = [];
+ for (var i = 0; i < mathElements.length; i++) {
+  var texText = mathElements[i].firstChild;
+  if (mathElements[i].tagName == "SPAN") {
+   katex.render(texText.data, mathElements[i], {
+    displayMode: mathElements[i].classList.contains('display'),
+    throwOnError: false,
+    macros: macros,
+    fleqn: false
+   });
+}}});
+  </script>
+  <script>window.define = window.backupDefine; window.backupDefine = undefined;</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.css">
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
 
 <link rel="stylesheet" href="../assets/styles.css">
 </head>
@@ -492,11 +539,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#three-things-to-monitor" id="toc-three-things-to-monitor" class="nav-link active" data-scroll-target="#three-things-to-monitor">Three things to monitor</a></li>
-  <li><a href="#drift-detection-in-two-lines" id="toc-drift-detection-in-two-lines" class="nav-link" data-scroll-target="#drift-detection-in-two-lines">Drift detection in two lines</a></li>
-  <li><a href="#alert-design" id="toc-alert-design" class="nav-link" data-scroll-target="#alert-design">Alert design</a></li>
-  <li><a href="#rollback-and-retraining" id="toc-rollback-and-retraining" class="nav-link" data-scroll-target="#rollback-and-retraining">Rollback and retraining</a></li>
-  <li><a href="#return" id="toc-return" class="nav-link" data-scroll-target="#return">Return</a></li>
+  <li><a href="#what-youll-get-from-this-lecture" id="toc-what-youll-get-from-this-lecture" class="nav-link active" data-scroll-target="#what-youll-get-from-this-lecture">What you’ll get from this lecture</a></li>
+  <li><a href="#beyond-accuracy" id="toc-beyond-accuracy" class="nav-link" data-scroll-target="#beyond-accuracy">Beyond accuracy</a></li>
+  <li><a href="#slis-slos-and-the-error-budget" id="toc-slis-slos-and-the-error-budget" class="nav-link" data-scroll-target="#slis-slos-and-the-error-budget">SLIs, SLOs, and the error budget</a></li>
+  <li><a href="#observability-stack" id="toc-observability-stack" class="nav-link" data-scroll-target="#observability-stack">Observability stack</a></li>
+  <li><a href="#data-drift-vs-concept-drift" id="toc-data-drift-vs-concept-drift" class="nav-link" data-scroll-target="#data-drift-vs-concept-drift">Data drift vs concept drift</a></li>
+  <li><a href="#incident-response-the-first-three-things-to-check" id="toc-incident-response-the-first-three-things-to-check" class="nav-link" data-scroll-target="#incident-response-the-first-three-things-to-check">Incident response — the first three things to check</a></li>
+  <li><a href="#shadow-and-canary-as-risk-mitigation" id="toc-shadow-and-canary-as-risk-mitigation" class="nav-link" data-scroll-target="#shadow-and-canary-as-risk-mitigation">Shadow and canary as risk mitigation</a></li>
+  <li><a href="#retraining-triggers-when-to-kick-off-a-new-training-job" id="toc-retraining-triggers-when-to-kick-off-a-new-training-job" class="nav-link" data-scroll-target="#retraining-triggers-when-to-kick-off-a-new-training-job">Retraining triggers — when to kick off a new training job</a></li>
+  <li><a href="#auditability-logs-youll-be-asked-for-in-six-months" id="toc-auditability-logs-youll-be-asked-for-in-six-months" class="nav-link" data-scroll-target="#auditability-logs-youll-be-asked-for-in-six-months">Auditability — logs you’ll be asked for in six months</a></li>
+  <li><a href="#failure-modes-and-diagnostics-monitoring-edition" id="toc-failure-modes-and-diagnostics-monitoring-edition" class="nav-link" data-scroll-target="#failure-modes-and-diagnostics-monitoring-edition">Failure modes and diagnostics — monitoring edition</a></li>
+  <li><a href="#the-sketch-of-a-production-ml-service-all-five-lectures-at-once" id="toc-the-sketch-of-a-production-ml-service-all-five-lectures-at-once" class="nav-link" data-scroll-target="#the-sketch-of-a-production-ml-service-all-five-lectures-at-once">The sketch of a production ML service — all five lectures at once</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  <li><a href="#next" id="toc-next" class="nav-link" data-scroll-target="#next">Next</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/AIRINA-Labs/mlops/edit/main/lectures/05-monitoring-reliability.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/AIRINA-Labs/mlops/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -507,9 +562,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../lectures/01-what-mlops-solves.html">Lectures</a></li><li class="breadcrumb-item"><a href="../lectures/05-monitoring-reliability.html">5 · Monitoring and reliability</a></li></ol></nav>
 <div class="quarto-title">
 <div class="quarto-title-block"><div><h1 class="title">5 · Monitoring and reliability</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
-<p class="subtitle lead">Catching failure before users do</p>
+<p class="subtitle lead">SLIs, SLOs, drift detection, and the first three things to check when metrics drop</p>
 </div>
 
+<div>
+  <div class="description">
+    Beyond accuracy: latency, error rate, input-feature distributions, SLO/error-budget thinking, data vs concept drift, the observability stack, incident response, and retraining triggers for ML services in production.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -524,64 +584,400 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div class="callout callout-style-default callout-warning callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Status
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Draft outline — full content to follow.</p>
-</div>
-</div>
-<section id="three-things-to-monitor" class="level2">
-<h2 class="anchored" data-anchor-id="three-things-to-monitor">Three things to monitor</h2>
-<ol type="1">
-<li><strong>System health</strong> — the model is serving at all (latency, error rate, availability). Same as any other service.</li>
-<li><strong>Data drift</strong> — the features coming in look different from training data. Classical KS test, population stability index (PSI), feature distribution plots.</li>
-<li><strong>Model drift</strong> — predictions look different from training. Either the world changed, or the data pipeline broke.</li>
-</ol>
-<p>Plus, when ground truth is available (eventually):</p>
-<ol start="4" type="1">
-<li><strong>Performance decay</strong> — the model’s actual accuracy on recent labelled data. Delayed, but the only direct measure.</li>
-</ol>
-</section>
-<section id="drift-detection-in-two-lines" class="level2">
-<h2 class="anchored" data-anchor-id="drift-detection-in-two-lines">Drift detection in two lines</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> evidently.report <span class="im">import</span> Report</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> evidently.metrics <span class="im">import</span> DataDriftPreset</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>report <span class="op">=</span> Report(metrics<span class="op">=</span>[DataDriftPreset()])</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>report.run(reference_data<span class="op">=</span>X_train, current_data<span class="op">=</span>X_recent)</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>report.save_html(<span class="st">"drift_report.html"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Caveats: drift != performance drop. A feature can drift without any accuracy loss, and performance can drop without any visible drift (if the drift is in features you don’t monitor).</p>
-</section>
-<section id="alert-design" class="level2">
-<h2 class="anchored" data-anchor-id="alert-design">Alert design</h2>
-<p>Three failure modes of ML alerts:</p>
+<section id="what-youll-get-from-this-lecture" class="level2">
+<h2 class="anchored" data-anchor-id="what-youll-get-from-this-lecture">What you’ll get from this lecture</h2>
+<p>By the end of this page you’ll be able to:</p>
 <ul>
-<li><strong>Too noisy</strong> — alerts fire on every minor fluctuation; engineers mute them; real issues get missed.</li>
-<li><strong>Too silent</strong> — alerts only fire on catastrophic failures; the model quietly degrades for weeks.</li>
-<li><strong>Alert-but-no-action</strong> — an alert exists but nobody owns the response. The alert fires, no one acts.</li>
+<li>Instrument an ML service with the right SLIs (service health, data health, model health) and set honest SLOs with an error budget.</li>
+<li>Distinguish data drift <span class="math inline">p(x)</span> from concept drift <span class="math inline">p(y|x)</span> and pick the detection test the distribution actually calls for.</li>
+<li>Debug a production regression by running the three-check sequence — rollout bug, data pipeline, label delay — in the right order.</li>
+<li>Define retraining triggers that fire for real changes and not for Monday-morning noise.</li>
 </ul>
-<p>Rules of thumb: alert on weekly aggregates, not hourly fluctuations; every alert must have a runbook; every alert must have an owner.</p>
 </section>
-<section id="rollback-and-retraining" class="level2">
-<h2 class="anchored" data-anchor-id="rollback-and-retraining">Rollback and retraining</h2>
-<p>When drift triggers an alert:</p>
+<section id="beyond-accuracy" class="level2">
+<h2 class="anchored" data-anchor-id="beyond-accuracy">Beyond accuracy</h2>
+<p>A deployed ML service is still a service. Everything you’d monitor on a non-ML API applies first: latency percentiles, error rates, request rates, saturation. Chapter 6 of the SRE book calls these the <em>golden signals</em>; they are necessary and insufficient for ML. On top of them, ML introduces three monitoring axes that have no classical analogue.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Axis</th>
+<th>What you monitor</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Service health</strong> (same as any API)</td>
+<td>Latency p50/p95/p99; error rate 4xx/5xx; QPS; saturation</td>
+<td>A broken endpoint fails users regardless of accuracy</td>
+</tr>
+<tr class="even">
+<td><strong>Data health</strong></td>
+<td>Feature-distribution statistics (mean, variance, null fraction, cardinality); input schema conformity; feature freshness</td>
+<td>Garbage in → garbage out; most “model got worse” incidents are data-pipeline breakage upstream</td>
+</tr>
+<tr class="odd">
+<td><strong>Model health</strong></td>
+<td>Prediction distribution; score calibration; confidence; disagreement between shadow and canary</td>
+<td>The model’s output distribution drifting is the earliest honest-to-the-model signal of quality decay</td>
+</tr>
+<tr class="even">
+<td><strong>Ground-truth health</strong></td>
+<td>Accuracy / AUC / MAE on labelled data; label volume; label-arrival lag</td>
+<td>The only direct measure of quality, but only available with delay</td>
+</tr>
+</tbody>
+</table>
+<p>The order matters: when something is wrong, check <strong>service</strong>, then <strong>data</strong>, then <strong>model</strong>, then <strong>labels</strong>. Service breaks reveal themselves in milliseconds; data breaks in minutes; model-prediction shifts in hours; label-based decay in days to weeks.</p>
+</section>
+<section id="slis-slos-and-the-error-budget" class="level2">
+<h2 class="anchored" data-anchor-id="slis-slos-and-the-error-budget">SLIs, SLOs, and the error budget</h2>
+<p>From the SRE book (chapters 3–4):</p>
 <ul>
-<li><strong>Investigate</strong>: is this a real distribution shift, or a data pipeline bug upstream?</li>
-<li><strong>If bug</strong>: fix upstream, don’t retrain.</li>
-<li><strong>If real shift</strong>: retrain on recent data, A/B test the new model, canary deploy, promote.</li>
+<li><strong>SLI</strong> (Service Level Indicator): a measured proportion of events that satisfy a criterion. “Fraction of <code>/predict</code> requests that return a 2xx response with latency &lt; 150 ms.”</li>
+<li><strong>SLO</strong> (Service Level Objective): a target on an SLI over a window. “99.5% of <code>/predict</code> requests return a 2xx response with latency &lt; 150 ms, measured over any rolling 28-day window.”</li>
+<li><strong>Error budget</strong>: <span class="math inline">1 - \text{SLO}</span>. For a 99.5% SLO over 28 days, that’s 0.5% of requests, or about 3 hours 22 minutes of 100%-unavailable time per 28 days. The budget is spendable: launches that burn it are allowed; when it’s exhausted, feature work pauses until it refills.</li>
 </ul>
-<p>Rollback must be a single operation (one command, one button). If “rolling back” means recompiling a model or rebuilding a container, you don’t have rollback.</p>
+<p>A worked example for a recommendation service:</p>
+<ul>
+<li><strong>SLI_latency</strong> = fraction of <code>/recommend</code> requests with <code>response_time &lt; 150 ms</code>.</li>
+<li><strong>SLI_availability</strong> = fraction of <code>/recommend</code> requests returning HTTP 2xx or 3xx.</li>
+<li><strong>SLI_quality</strong> = fraction of <code>/recommend</code> requests that return at least one non-null, in-catalogue recommendation.</li>
+<li><strong>SLO</strong>: each of the three above ≥ 99.5% over a rolling 28 days.</li>
+<li><strong>Error budget</strong>: 0.5% per SLI over 28 days.</li>
+</ul>
+<p>The error budget turns release velocity into a knob. When the budget is intact, deploys can be aggressive and canary windows short. When the budget is 80% spent, canaries slow down and risky rollouts wait. When it’s exhausted, the release freezer kicks in — the SRE book’s canonical phrase is “stop taking risk until the budget replenishes.”</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># monitoring/slo.py</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dataclasses <span class="im">import</span> dataclass</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> timedelta</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="at">@dataclass</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> SLO:</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    name: <span class="bu">str</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    target: <span class="bu">float</span>               <span class="co"># e.g. 0.995</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    window: timedelta           <span class="co"># e.g. 28 days</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    predicate: <span class="bu">str</span>              <span class="co"># human-readable; e.g. "status == 2xx and latency_ms &lt; 150"</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_sli(events: pd.DataFrame, satisfies: pd.Series) <span class="op">-&gt;</span> <span class="bu">float</span>:</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Fraction of events satisfying the SLI predicate."""</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">len</span>(events) <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="bu">float</span>(<span class="st">"nan"</span>)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">float</span>(satisfies.mean())</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> error_budget_remaining(sli: <span class="bu">float</span>, slo_target: <span class="bu">float</span>) <span class="op">-&gt;</span> <span class="bu">float</span>:</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""1.0 → full budget; 0.0 → fully burnt; negative → over budget."""</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    budget <span class="op">=</span> <span class="fl">1.0</span> <span class="op">-</span> slo_target</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    burnt <span class="op">=</span> <span class="bu">max</span>(<span class="fl">0.0</span>, slo_target <span class="op">-</span> sli)</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">1.0</span> <span class="op">-</span> burnt <span class="op">/</span> budget <span class="cf">if</span> budget <span class="op">&gt;</span> <span class="dv">0</span> <span class="cf">else</span> <span class="fl">0.0</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Two alerting rules that come from this (<em>Site Reliability Workbook</em>, Chapter 5 on alerting):</p>
+<ul>
+<li><strong>Fast burn</strong>: budget burns at &gt; 14.4× nominal rate over 1 hour → page on-call. (An hour of this rate exhausts a 28-day budget in ~2 days.)</li>
+<li><strong>Slow burn</strong>: budget burns at &gt; 6× nominal rate over 6 hours → ticket, not page.</li>
+</ul>
+<p>The multiburn-rate pattern — fast + slow in one alert — is what prevents both “pages for 20 minutes of noise” and “silent slow leaks that take weeks to notice.”</p>
 </section>
-<section id="return" class="level2">
-<h2 class="anchored" data-anchor-id="return">Return</h2>
-<p>To <a href="../index.html">course home</a> · or try <a href="../labs/01-config-driven-pipeline.html">Lab 1 · Config-driven training pipeline</a></p>
+<section id="observability-stack" class="level2">
+<h2 class="anchored" data-anchor-id="observability-stack">Observability stack</h2>
+<p>Four signal types, each with a canonical tool.</p>
+<ul>
+<li><strong>Metrics</strong> — numeric time series, aggregated. Prometheus + Grafana. For model-specific metrics, expose Prometheus <code>Histogram</code> and <code>Counter</code> instruments from your serving code and scrape them. Alertmanager for alert routing.</li>
+<li><strong>Logs</strong> — structured events (JSON, one line per event). Loki, ELK, or a cloud equivalent. Every log line carries a <code>request_id</code> correlation ID; use it to connect a user-facing issue to the inference it ran.</li>
+<li><strong>Traces</strong> — distributed call paths. OpenTelemetry is the vendor-neutral spec; Jaeger / Tempo / Datadog APM consume it. A single inference crosses an API gateway, a feature-store lookup, the model forward pass, and a logging write — each a span, all tied by trace ID.</li>
+<li><strong>Errors</strong> — stack traces grouped by signature. Sentry.</li>
+</ul>
+<p>A practical sketch, with OpenTelemetry layered over the FastAPI service from <a href="../lectures/04-deployment.html">Lecture 4</a>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># monitoring/instrument.py</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry <span class="im">import</span> trace, metrics</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.exporter.otlp.proto.grpc.metric_exporter <span class="im">import</span> OTLPMetricExporter</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.exporter.otlp.proto.grpc.trace_exporter <span class="im">import</span> OTLPSpanExporter</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.instrumentation.fastapi <span class="im">import</span> FastAPIInstrumentor</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.sdk.metrics <span class="im">import</span> MeterProvider</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.sdk.metrics.export <span class="im">import</span> PeriodicExportingMetricReader</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.sdk.resources <span class="im">import</span> Resource</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.sdk.trace <span class="im">import</span> TracerProvider</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.sdk.trace.export <span class="im">import</span> BatchSpanProcessor</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>RESOURCE <span class="op">=</span> Resource.create({</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">"service.name"</span>: <span class="st">"credit-scoring"</span>,</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="st">"service.version"</span>: <span class="st">"credit-default@v2.3"</span>,</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    <span class="st">"deployment.environment"</span>: <span class="st">"production"</span>,</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Traces</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>tracer_provider <span class="op">=</span> TracerProvider(resource<span class="op">=</span>RESOURCE)</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>trace.set_tracer_provider(tracer_provider)</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="co"># Metrics</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>meter_provider <span class="op">=</span> MeterProvider(</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>    resource<span class="op">=</span>RESOURCE,</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>    metric_readers<span class="op">=</span>[PeriodicExportingMetricReader(OTLPMetricExporter())],</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>metrics.set_meter_provider(meter_provider)</span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>tracer <span class="op">=</span> trace.get_tracer(<span class="va">__name__</span>)</span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>meter <span class="op">=</span> metrics.get_meter(<span class="va">__name__</span>)</span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>prediction_count <span class="op">=</span> meter.create_counter(</span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>    <span class="st">"model.predictions"</span>,</span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>    description<span class="op">=</span><span class="st">"Number of predictions served"</span>,</span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>    unit<span class="op">=</span><span class="st">"1"</span>,</span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>prediction_score <span class="op">=</span> meter.create_histogram(</span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>    <span class="st">"model.prediction_score"</span>,</span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>    description<span class="op">=</span><span class="st">"Distribution of predicted probabilities"</span>,</span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>    unit<span class="op">=</span><span class="st">"1"</span>,</span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> instrument(app) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a>    FastAPIInstrumentor.instrument_app(app, tracer_provider<span class="op">=</span>tracer_provider)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The two tools you most often see for ML specifically, on top of this stack:</p>
+<ul>
+<li><strong>MLflow + Grafana.</strong> MLflow stores run-level metadata (model registry, eval metrics at training time). Grafana queries Prometheus at serving time. The pattern: the training eval metric and the production serving metric are plotted <em>side by side</em> on the same dashboard so regressions are visible on sight.</li>
+<li><strong>Evidently / WhyLogs / Arize / Fiddler / NannyML.</strong> Drift and data-quality tooling with dashboards that layer on top of the metrics stack. Evidently is open source and the lowest-friction entry point; the commercial options add serving-path hooks and PII controls.</li>
+</ul>
+</section>
+<section id="data-drift-vs-concept-drift" class="level2">
+<h2 class="anchored" data-anchor-id="data-drift-vs-concept-drift">Data drift vs concept drift</h2>
+<p>The distinction that matters. Let <span class="math inline">x</span> be features and <span class="math inline">y</span> be the label.</p>
+<ul>
+<li><strong>Data drift</strong> (also called covariate shift): <span class="math inline">p(x)</span> changes. The feature distribution looks different from training. Doesn’t automatically mean the model got worse — if <span class="math inline">p(y|x)</span> is stable, a well-generalising model handles new inputs fine.</li>
+<li><strong>Concept drift</strong>: <span class="math inline">p(y|x)</span> changes. The same input now implies a different output. This <em>always</em> degrades performance; retraining is required.</li>
+<li><strong>Label shift</strong>: <span class="math inline">p(y)</span> changes with <span class="math inline">p(x|y)</span> stable. Different phenomenon again; matters mostly for class-imbalanced problems where prior re-weighting becomes necessary.</li>
+</ul>
+<p><strong>Why you detect data drift anyway.</strong> Even though data drift alone doesn’t guarantee a quality drop, it’s often the earliest <em>detectable</em> signal that something upstream changed — a new product category, a changed source system, a bug in a feature pipeline. It’s a leading indicator that justifies a closer look at concept drift (which you often can’t measure yet because labels haven’t arrived). Huyen 2022, chapter 8, makes this point crisply: drift monitoring is cheap and early; accuracy monitoring is honest and late.</p>
+<p><strong>Picking a test.</strong> Different test for different feature type.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Feature type</th>
+<th>Test</th>
+<th>Flag threshold (rules of thumb)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Continuous</td>
+<td>Kolmogorov–Smirnov two-sample</td>
+<td>p-value &lt; 0.05 (or Bonferroni-corrected for many features)</td>
+</tr>
+<tr class="even">
+<td>Continuous</td>
+<td>Population Stability Index (PSI)</td>
+<td>PSI &gt; 0.1 = investigate; &gt; 0.25 = material shift</td>
+</tr>
+<tr class="odd">
+<td>Continuous</td>
+<td>Wasserstein distance (1D)</td>
+<td>Normalise by training std; track trend, not threshold</td>
+</tr>
+<tr class="even">
+<td>Categorical</td>
+<td>Chi-square two-sample</td>
+<td>p-value &lt; 0.05 (Bonferroni-corrected)</td>
+</tr>
+<tr class="odd">
+<td>Categorical</td>
+<td>PSI on binned frequencies</td>
+<td>Same thresholds as continuous PSI</td>
+</tr>
+<tr class="even">
+<td>Multivariate</td>
+<td>Maximum Mean Discrepancy (MMD)</td>
+<td>Permutation-based p-value</td>
+</tr>
+<tr class="odd">
+<td>Multivariate</td>
+<td>Classifier two-sample test</td>
+<td>AUC &gt;&gt; 0.5 indicates distinguishable distributions</td>
+</tr>
+</tbody>
+</table>
+<p>A reference implementation of PSI:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># monitoring/drift.py</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> psi(reference: np.ndarray, current: np.ndarray, bins: <span class="bu">int</span> <span class="op">=</span> <span class="dv">10</span>) <span class="op">-&gt;</span> <span class="bu">float</span>:</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Population Stability Index between two distributions.</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co">    PSI &lt; 0.1  → no meaningful change</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co">    0.1–0.25   → investigate</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co">    &gt; 0.25     → material shift, likely retraining territory</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="co">    Reference: Siddiqi, Credit Risk Scorecards (2006).</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> reference[<span class="op">~</span>np.isnan(reference)]</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    cur <span class="op">=</span> current[<span class="op">~</span>np.isnan(current)]</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    quantiles <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">1</span>, bins <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Bin by *reference* quantiles so both distributions share the same edges</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    edges <span class="op">=</span> np.quantile(ref, quantiles)</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    edges[<span class="dv">0</span>], edges[<span class="op">-</span><span class="dv">1</span>] <span class="op">=</span> <span class="op">-</span>np.inf, np.inf</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    ref_prop <span class="op">=</span> np.histogram(ref, bins<span class="op">=</span>edges)[<span class="dv">0</span>] <span class="op">/</span> <span class="bu">len</span>(ref)</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>    cur_prop <span class="op">=</span> np.histogram(cur, bins<span class="op">=</span>edges)[<span class="dv">0</span>] <span class="op">/</span> <span class="bu">len</span>(cur)</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Laplace smoothing to avoid log(0)</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>    eps <span class="op">=</span> <span class="fl">1e-4</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>    ref_prop <span class="op">=</span> np.clip(ref_prop, eps, <span class="va">None</span>)</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>    cur_prop <span class="op">=</span> np.clip(cur_prop, eps, <span class="va">None</span>)</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">float</span>(np.<span class="bu">sum</span>((cur_prop <span class="op">-</span> ref_prop) <span class="op">*</span> np.log(cur_prop <span class="op">/</span> ref_prop)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>PSI’s value over KS: it’s monotone and interpretable (it <em>is</em> a symmetrised KL), it’s robust to sample size (unlike p-values that get arbitrarily small with large N), and the thresholds 0.1/0.25 are widely used in credit scoring with decades of empirical calibration behind them.</p>
+<p><strong>Caution on multiple testing.</strong> With 200 features, uncorrected 5% tests give you ~10 false positives per run before anything has drifted. Either (a) apply a Bonferroni or Benjamini–Hochberg correction, (b) switch to effect-size metrics like PSI that don’t inflate with N, or (c) aggregate per-feature scores into a drift score with a single threshold.</p>
+</section>
+<section id="incident-response-the-first-three-things-to-check" class="level2">
+<h2 class="anchored" data-anchor-id="incident-response-the-first-three-things-to-check">Incident response — the first three things to check</h2>
+<p>Metrics drop. The alert fires. You have ten minutes before business stakeholders notice. Go through these in order.</p>
+<p><strong>1. Rollout bug.</strong> Did anything deploy in the last 24 hours — model, serving code, feature pipeline, upstream service? - Check the deployment log / CI history. - If yes, roll back first, diagnose second. The SRE principle: reverting is cheap, root-causing is slow. - Common fingerprint: metric drop is sharp and coincides with a deploy timestamp within a few minutes.</p>
+<p><strong>2. Upstream data pipeline.</strong> Did a feature source break, silently drop rows, or change schema? - Compare feature-null-fraction and feature-cardinality to last week’s baseline. - Check feature-freshness: is the feature-store last-updated timestamp recent? - Common fingerprint: a specific feature’s distribution has collapsed (e.g., 100% nulls), or the request count is normal but feature coverage is way down.</p>
+<p><strong>3. Label pipeline / monitoring artifact.</strong> Is the accuracy drop real, or is the labelling itself delayed? - Check label arrival-rate and lag. - Common fingerprint: metric looks bad on recent data but fine as soon as a few more days of labels arrive. Pattern: “accuracy drop” chases the label-lag curve.</p>
+<p>If all three check out and the metric is still off, you have a real concept-drift candidate. Freeze the model, open an incident, start the retraining conversation.</p>
+<p>A blameless postmortem (SRE book Chapter 15) is the deliverable for every user-visible incident. Three sections at minimum: <em>what happened</em> (timeline), <em>what caused it</em> (contributing factors, no blame attribution to people), <em>what we’re changing</em> (action items with owners and dates). The point is not to punish; it’s to make sure the same class of failure costs less next time.</p>
+</section>
+<section id="shadow-and-canary-as-risk-mitigation" class="level2">
+<h2 class="anchored" data-anchor-id="shadow-and-canary-as-risk-mitigation">Shadow and canary as risk mitigation</h2>
+<p>The release patterns from <a href="../lectures/04-deployment.html">Lecture 4</a> are also monitoring patterns. Specifically:</p>
+<ul>
+<li><p><strong>Shadow deployment</strong> lets you compute drift / disagreement metrics between v1 (current) and v2 (candidate) on live production traffic, without exposing v2 to users. The main signal: <em>prediction-disagreement rate</em>. If v2 agrees with v1 on 97% of cases and the 3% disagreements concentrate on segments where v2’s training error was lowest, that’s confidence to canary. If the disagreements concentrate on a segment v2 hasn’t seen well, pause.</p></li>
+<li><p><strong>Canary</strong> gives you the same comparison but with real user impact on a small cohort. Watch:</p>
+<ul>
+<li><em>User-facing metrics</em>: click-through, conversion, latency complaints. Note these have high variance; use sequential testing (SPRT, mSPRT) rather than peeking at fixed p-values.</li>
+<li><em>Live quality signals</em>: for immediate-feedback products (ads, search, recommendations), signals arrive in minutes.</li>
+<li><em>Error-budget burn rate on the canary cohort</em>: if v2’s errors are concentrated, the budget burns faster on the 5% cohort than on the 95%.</li>
+</ul></li>
+</ul>
+<p>The two together form the standard release pipeline for high-stakes models: shadow for a week, canary at 1% → 5% → 25% → 50% → 100% with dwell times set by error-budget health at each step.</p>
+</section>
+<section id="retraining-triggers-when-to-kick-off-a-new-training-job" class="level2">
+<h2 class="anchored" data-anchor-id="retraining-triggers-when-to-kick-off-a-new-training-job">Retraining triggers — when to kick off a new training job</h2>
+<p>Three valid triggers; one invalid one.</p>
+<p><strong>Time-based</strong> (weekly, nightly). Simplest. Appropriate when the data generating process has known temporal dynamics (ad CTR shifts by day-of-week; recommender freshness matters by hour). Combine with a quality gate — don’t promote a retrained model that doesn’t beat the current one on hold-out.</p>
+<p><strong>Performance-based</strong>. Trigger when accuracy / AUC / business metric on the ground-truth stream drops below a threshold. The honest trigger, but <em>delayed</em> by label-arrival lag. Use as the final gate, not the first-responder.</p>
+<p><strong>Drift-based</strong>. Trigger when PSI on any critical feature exceeds a threshold (e.g., 0.25), <em>or</em> when multivariate drift crosses an aggregated threshold. Fast and cheap; noisy enough that you want a secondary check (e.g., drift <em>and</em> prediction-distribution shift) before retraining automatically.</p>
+<p><strong>Invalid</strong>: <em>fire-fighting</em> retraining — every time a stakeholder complains, retrain. This creates a model whose behaviour is a function of who shouted most recently, not of the data. Resist it; require the complaint be converted into a measurable SLI first.</p>
+<p>A composite retraining policy you can run as a scheduled job:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># monitoring/retrain_decision.py</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dataclasses <span class="im">import</span> dataclass</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="at">@dataclass</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> RetrainSignals:</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    days_since_last_training: <span class="bu">int</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    max_feature_psi: <span class="bu">float</span>          <span class="co"># worst drift across tracked features</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    prediction_mean_shift: <span class="bu">float</span>    <span class="co"># standardised mean shift of model scores</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    val_auc_delta_7d: <span class="bu">float</span>         <span class="co"># AUC drop on labelled data vs training baseline</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> decide_retrain(s: RetrainSignals) <span class="op">-&gt;</span> <span class="bu">tuple</span>[<span class="bu">bool</span>, <span class="bu">str</span>]:</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> s.days_since_last_training <span class="op">&gt;</span> <span class="dv">30</span>:</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">True</span>, <span class="st">"time-based: 30-day cadence hit"</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> s.max_feature_psi <span class="op">&gt;</span> <span class="fl">0.25</span> <span class="kw">and</span> <span class="bu">abs</span>(s.prediction_mean_shift) <span class="op">&gt;</span> <span class="fl">0.5</span>:</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">True</span>, <span class="st">"drift-based: material feature PSI and score shift"</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> s.val_auc_delta_7d <span class="op">&lt;</span> <span class="op">-</span><span class="fl">0.02</span>:</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">True</span>, <span class="st">"performance-based: val AUC dropped &gt; 2 points"</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="va">False</span>, <span class="st">"within normal operating envelope"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The guardrail: before promoting the retrained model, run the standard shadow + canary sequence. Automated retraining doesn’t mean automated promotion.</p>
+</section>
+<section id="auditability-logs-youll-be-asked-for-in-six-months" class="level2">
+<h2 class="anchored" data-anchor-id="auditability-logs-youll-be-asked-for-in-six-months">Auditability — logs you’ll be asked for in six months</h2>
+<p>Regulators, incident reviewers, ML Ops teams, legal — all will ask one of two questions in the future: “which model made this decision, and what did it see?” and “can we reconstruct how this model was trained?” Both are a logging problem to solve now.</p>
+<p>Three stores you should maintain:</p>
+<ul>
+<li><strong>Prediction log.</strong> Append-only, per-inference: <code>request_id</code>, timestamp, model version, input features (or a hash + reference to a feature snapshot), prediction, downstream outcome (joined asynchronously). Partition by day; retention policy decided by your privacy posture.</li>
+<li><strong>Feature snapshot store.</strong> For regulated use cases: a rolling archive of the exact feature values a decision was made on, independent of whether the online feature store has rotated them since.</li>
+<li><strong>Immutable model registry.</strong> Every deployed model version is immutable — you never overwrite v2.3, you publish v2.4. MLflow Model Registry and SageMaker Model Registry both enforce this. Metadata includes training git SHA, training-data DVC hash, training environment digest, eval metrics, and deployment history.</li>
+</ul>
+<p>Privacy concerns are the hard part of prediction logging. Options:</p>
+<ul>
+<li><strong>Hash the PII features</strong> before logging; store the hash. Loses debuggability of individual cases.</li>
+<li><strong>Store full features but with tight access control + retention limits</strong> (30/60/90 days). Keeps debugging alive; needs an access-review process.</li>
+<li><strong>Differential-privacy-protected aggregates</strong> for drift monitoring when individual-level logging is forbidden.</li>
+</ul>
+</section>
+<section id="failure-modes-and-diagnostics-monitoring-edition" class="level2">
+<h2 class="anchored" data-anchor-id="failure-modes-and-diagnostics-monitoring-edition">Failure modes and diagnostics — monitoring edition</h2>
+<ul>
+<li><strong>Alert that nobody responds to.</strong> The silent killer. Every alert must have a runbook link and a named owner. If an alert fires for the second time in a month without action, delete it — the signal is actively training people to ignore the console.</li>
+<li><strong>Drift test that fires on Monday morning every week.</strong> You’re detecting weekday-vs-weekend seasonality as “drift.” Fix: use a rolling reference window that includes the full seasonal period, or model the seasonal baseline explicitly before computing drift.</li>
+<li><strong>PSI fires on an ID-like column.</strong> Someone added a feature that’s a quasi-identifier (user ID, session hash) with high cardinality and natural turnover. Every week it “drifts” by 100% because the users are different users. Fix: don’t drift-monitor high-cardinality quasi-identifier columns.</li>
+<li><strong>p99 latency rises slowly for 3 days before the alert fires.</strong> Your alerting window was too wide and smoothed out the ramp. Fix: multi-window burn-rate alert (fast burn over 1h <em>and</em> slow burn over 6h), not a single threshold.</li>
+<li><strong>Prediction distribution looks identical but accuracy drops.</strong> <span class="math inline">p(x)</span> stable, <span class="math inline">p(y|x)</span> changed — classic concept drift. Your drift tests can’t see it; only the labelled-eval signal will. Instrument the ground-truth path.</li>
+<li><strong>“Our monitor says we’re fine but users are complaining.”</strong> Your SLIs don’t cover the user-facing dimension that’s broken. Add the user-facing metric (e.g., recommendation diversity, response relevance) to the monitoring surface. SLIs are a model of what matters; it’s not uncommon to discover the model was incomplete.</li>
+</ul>
+</section>
+<section id="the-sketch-of-a-production-ml-service-all-five-lectures-at-once" class="level2">
+<h2 class="anchored" data-anchor-id="the-sketch-of-a-production-ml-service-all-five-lectures-at-once">The sketch of a production ML service — all five lectures at once</h2>
+<div class="cell" data-layout-align="default">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>flowchart TB</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    subgraph Build time</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        G[Git SHA] --&gt; P1[Pipeline: Dagster]</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        D1[DVC data hash] --&gt; P1</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>        E1[Env: locked requirements + Dockerfile] --&gt; P1</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>        P1 --&gt; R1[MLflow Run]</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>        R1 --&gt; Reg[Model Registry]</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    subgraph Deploy time</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>        Reg --&gt; Can[Canary: 5% traffic]</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>        Reg --&gt; Prod[Prod: 95% traffic]</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>        Can --&gt; LB[Load Balancer]</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>        Prod --&gt; LB</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    subgraph Run time</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>        U[User request] --&gt; LB</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>        LB --&gt; SV[FastAPI / Ray Serve / Triton]</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>        FS[(Feature Store)] --&gt; SV</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>        SV --&gt; Resp[Response]</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>        SV --&gt; M[Metrics: Prometheus]</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>        SV --&gt; L[Logs: structured]</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>        SV --&gt; T[Traces: OTel]</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>        SV --&gt; PL[(Prediction log)]</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>    subgraph Monitor loop</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>        M --&gt; G1[Grafana + Alertmanager]</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>        PL --&gt; D[Drift tests + eval]</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>        D --&gt; RT[Retrain decision]</span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>        RT -.-&gt; P1</span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>    end</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>Build-time reproducibility (L3) feeds a registered model (L2). The registered model deploys with release safety (L4) to a running endpoint that is observed, SLO-governed, and drift-monitored (L5). When monitoring signals a real degradation, the feedback loop re-enters L3 and the cycle runs again. That loop <em>is</em> MLOps; everything in this course was a piece of it.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li><strong>Sculley, D. et al.</strong> “Hidden Technical Debt in Machine Learning Systems.” <em>NeurIPS 2015</em>. <a href="https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html" class="uri">https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html</a>. The sections on <em>entanglement</em>, <em>correction cascades</em>, and <em>undeclared consumers</em> describe the monitoring blind spots that this lecture’s observability stack is designed to make visible.</li>
+<li><strong>Breck, Eric et al.</strong> “The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction.” <em>IEEE BigData 2017</em>. <a href="https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/" class="uri">https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/</a>. Monitoring Tests section is the specific checklist to run against an ML service.</li>
+<li><strong>Beyer, Betsy et al.&nbsp;(eds.)</strong> <em>Site Reliability Engineering</em>. O’Reilly, 2016. Chapters 3 (Embracing Risk), 4 (Service Level Objectives), 6 (Monitoring Distributed Systems), 12 (Effective Troubleshooting), and 15 (Postmortem Culture). Free online: <a href="https://sre.google/sre-book/table-of-contents/" class="uri">https://sre.google/sre-book/table-of-contents/</a>.</li>
+<li><strong>Beyer, Betsy et al.&nbsp;(eds.)</strong> <em>The Site Reliability Workbook</em>. O’Reilly, 2018. Chapter 5 on alerting with multi-window burn-rate alerts is the companion to SRE book chapter 4. Free: <a href="https://sre.google/workbook/table-of-contents/" class="uri">https://sre.google/workbook/table-of-contents/</a>.</li>
+<li><strong>Huyen, Chip.</strong> <em>Designing Machine Learning Systems</em>. O’Reilly, 2022. Chapter 8 (Data Distribution Shifts and Monitoring) is the ML-specific companion to the SRE monitoring chapters.</li>
+<li><strong>Kleppmann, Martin.</strong> <em>Designing Data-Intensive Applications</em>. O’Reilly, 2017. Chapters on reliability, scalability, and maintainability (1), plus derived data and streaming (11) — the general systems foundation under this material.</li>
+<li><strong>Siddiqi, Naeem.</strong> <em>Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring</em> (2nd ed.). Wiley, 2017. The industrial source of the PSI 0.1 / 0.25 thresholds.</li>
+<li><strong>Prometheus docs.</strong> <a href="https://prometheus.io/docs/introduction/overview/" class="uri">https://prometheus.io/docs/introduction/overview/</a>. Especially the sections on histograms (for latency) and recording rules (for SLO burn-rate computations).</li>
+<li><strong>Grafana docs.</strong> <a href="https://grafana.com/docs/grafana/latest/" class="uri">https://grafana.com/docs/grafana/latest/</a>.</li>
+<li><strong>OpenTelemetry docs.</strong> <a href="https://opentelemetry.io/docs/" class="uri">https://opentelemetry.io/docs/</a>. The vendor-neutral tracing/metrics spec; portable across Jaeger, Tempo, Datadog, Honeycomb.</li>
+<li><strong>Evidently docs.</strong> <a href="https://docs.evidentlyai.com/" class="uri">https://docs.evidentlyai.com/</a>. Reference / current comparison for data and model drift, with ready dashboards.</li>
+<li><strong>MLflow Model Registry docs.</strong> <a href="https://mlflow.org/docs/latest/model-registry.html" class="uri">https://mlflow.org/docs/latest/model-registry.html</a>.</li>
+</ul>
+</section>
+<section id="next" class="level2">
+<h2 class="anchored" data-anchor-id="next">Next</h2>
+<p>Return to the <a href="../index.html">course home</a>, or work through <a href="../labs/01-config-driven-pipeline.html">Lab 1 — Config-driven training pipeline</a> to put L3–L5 into a single running example end-to-end.</p>
 
 
 <!-- -->
@@ -1176,62 +1572,360 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "5 · Monitoring and reliability"</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Catching failure before users do"</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">### Status</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>Draft outline — full content to follow.</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="fu">## Three things to monitor</span></span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**System health** — the model is serving at all (latency, error rate, availability). Same as any other service.</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Data drift** — the features coming in look different from training data. Classical KS test, population stability index (PSI), feature distribution plots.</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Model drift** — predictions look different from training. Either the world changed, or the data pipeline broke.</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>Plus, when ground truth is available (eventually):</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Performance decay** — the model's actual accuracy on recent labelled data. Delayed, but the only direct measure.</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="fu">## Drift detection in two lines</span></span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> evidently.report <span class="im">import</span> Report</span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> evidently.metrics <span class="im">import</span> DataDriftPreset</span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>report <span class="op">=</span> Report(metrics<span class="op">=</span>[DataDriftPreset()])</span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>report.run(reference_data<span class="op">=</span>X_train, current_data<span class="op">=</span>X_recent)</span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>report.save_html(<span class="st">"drift_report.html"</span>)</span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>Caveats: drift != performance drop. A feature can drift without any accuracy loss, and performance can drop without any visible drift (if the drift is in features you don't monitor).</span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a><span class="fu">## Alert design</span></span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>Three failure modes of ML alerts:</span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Too noisy** — alerts fire on every minor fluctuation; engineers mute them; real issues get missed.</span>
-<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Too silent** — alerts only fire on catastrophic failures; the model quietly degrades for weeks.</span>
-<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Alert-but-no-action** — an alert exists but nobody owns the response. The alert fires, no one acts.</span>
-<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>Rules of thumb: alert on weekly aggregates, not hourly fluctuations; every alert must have a runbook; every alert must have an owner.</span>
-<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="fu">## Rollback and retraining</span></span>
-<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>When drift triggers an alert:</span>
-<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Investigate**: is this a real distribution shift, or a data pipeline bug upstream?</span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**If bug**: fix upstream, don't retrain.</span>
-<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**If real shift**: retrain on recent data, A/B test the new model, canary deploy, promote.</span>
-<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a>Rollback must be a single operation (one command, one button). If "rolling back" means recompiling a model or rebuilding a container, you don't have rollback.</span>
-<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a><span class="fu">## Return</span></span>
-<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a>To <span class="co">[</span><span class="ot">course home</span><span class="co">](../index.qmd)</span> · or try <span class="co">[</span><span class="ot">Lab 1 · Config-driven training pipeline</span><span class="co">](../labs/01-config-driven-pipeline.qmd)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "5 · Monitoring and reliability"</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "SLIs, SLOs, drift detection, and the first three things to check when metrics drop"</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="an">description:</span><span class="co"> "Beyond accuracy: latency, error rate, input-feature distributions, SLO/error-budget thinking, data vs concept drift, the observability stack, incident response, and retraining triggers for ML services in production."</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="fu">## What you'll get from this lecture</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>By the end of this page you'll be able to:</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Instrument an ML service with the right SLIs (service health, data health, model health) and set honest SLOs with an error budget.</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Distinguish data drift $p(x)$ from concept drift $p(y|x)$ and pick the detection test the distribution actually calls for.</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Debug a production regression by running the three-check sequence — rollout bug, data pipeline, label delay — in the right order.</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Define retraining triggers that fire for real changes and not for Monday-morning noise.</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="fu">## Beyond accuracy</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>A deployed ML service is still a service. Everything you'd monitor on a non-ML API applies first: latency percentiles, error rates, request rates, saturation. Chapter 6 of the SRE book calls these the *golden signals*; they are necessary and insufficient for ML. On top of them, ML introduces three monitoring axes that have no classical analogue.</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Axis <span class="pp">|</span> What you monitor <span class="pp">|</span> Why <span class="pp">|</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Service health** (same as any API) <span class="pp">|</span> Latency p50/p95/p99; error rate 4xx/5xx; QPS; saturation <span class="pp">|</span> A broken endpoint fails users regardless of accuracy <span class="pp">|</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Data health** <span class="pp">|</span> Feature-distribution statistics (mean, variance, null fraction, cardinality); input schema conformity; feature freshness <span class="pp">|</span> Garbage in → garbage out; most "model got worse" incidents are data-pipeline breakage upstream <span class="pp">|</span></span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Model health** <span class="pp">|</span> Prediction distribution; score calibration; confidence; disagreement between shadow and canary <span class="pp">|</span> The model's output distribution drifting is the earliest honest-to-the-model signal of quality decay <span class="pp">|</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Ground-truth health** <span class="pp">|</span> Accuracy / AUC / MAE on labelled data; label volume; label-arrival lag <span class="pp">|</span> The only direct measure of quality, but only available with delay <span class="pp">|</span></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>The order matters: when something is wrong, check **service**, then **data**, then **model**, then **labels**. Service breaks reveal themselves in milliseconds; data breaks in minutes; model-prediction shifts in hours; label-based decay in days to weeks.</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a><span class="fu">## SLIs, SLOs, and the error budget</span></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>From the SRE book (chapters 3–4):</span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**SLI** (Service Level Indicator): a measured proportion of events that satisfy a criterion. "Fraction of <span class="in">`/predict`</span> requests that return a 2xx response with latency &lt; 150 ms."</span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**SLO** (Service Level Objective): a target on an SLI over a window. "99.5% of <span class="in">`/predict`</span> requests return a 2xx response with latency &lt; 150 ms, measured over any rolling 28-day window."</span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Error budget**: $1 - \text{SLO}$. For a 99.5% SLO over 28 days, that's 0.5% of requests, or about 3 hours 22 minutes of 100%-unavailable time per 28 days. The budget is spendable: launches that burn it are allowed; when it's exhausted, feature work pauses until it refills.</span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a>A worked example for a recommendation service:</span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**SLI_latency** = fraction of <span class="in">`/recommend`</span> requests with <span class="in">`response_time &lt; 150 ms`</span>.</span>
+<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**SLI_availability** = fraction of <span class="in">`/recommend`</span> requests returning HTTP 2xx or 3xx.</span>
+<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**SLI_quality** = fraction of <span class="in">`/recommend`</span> requests that return at least one non-null, in-catalogue recommendation.</span>
+<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**SLO**: each of the three above ≥ 99.5% over a rolling 28 days.</span>
+<span id="cb6-43"><a href="#cb6-43" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Error budget**: 0.5% per SLI over 28 days.</span>
+<span id="cb6-44"><a href="#cb6-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-45"><a href="#cb6-45" aria-hidden="true" tabindex="-1"></a>The error budget turns release velocity into a knob. When the budget is intact, deploys can be aggressive and canary windows short. When the budget is 80% spent, canaries slow down and risky rollouts wait. When it's exhausted, the release freezer kicks in — the SRE book's canonical phrase is "stop taking risk until the budget replenishes."</span>
+<span id="cb6-46"><a href="#cb6-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-47"><a href="#cb6-47" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb6-48"><a href="#cb6-48" aria-hidden="true" tabindex="-1"></a><span class="co"># monitoring/slo.py</span></span>
+<span id="cb6-49"><a href="#cb6-49" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dataclasses <span class="im">import</span> dataclass</span>
+<span id="cb6-50"><a href="#cb6-50" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> timedelta</span>
+<span id="cb6-51"><a href="#cb6-51" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb6-52"><a href="#cb6-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-53"><a href="#cb6-53" aria-hidden="true" tabindex="-1"></a><span class="at">@dataclass</span></span>
+<span id="cb6-54"><a href="#cb6-54" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> SLO:</span>
+<span id="cb6-55"><a href="#cb6-55" aria-hidden="true" tabindex="-1"></a>    name: <span class="bu">str</span></span>
+<span id="cb6-56"><a href="#cb6-56" aria-hidden="true" tabindex="-1"></a>    target: <span class="bu">float</span>               <span class="co"># e.g. 0.995</span></span>
+<span id="cb6-57"><a href="#cb6-57" aria-hidden="true" tabindex="-1"></a>    window: timedelta           <span class="co"># e.g. 28 days</span></span>
+<span id="cb6-58"><a href="#cb6-58" aria-hidden="true" tabindex="-1"></a>    predicate: <span class="bu">str</span>              <span class="co"># human-readable; e.g. "status == 2xx and latency_ms &lt; 150"</span></span>
+<span id="cb6-59"><a href="#cb6-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-60"><a href="#cb6-60" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_sli(events: pd.DataFrame, satisfies: pd.Series) <span class="op">-&gt;</span> <span class="bu">float</span>:</span>
+<span id="cb6-61"><a href="#cb6-61" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Fraction of events satisfying the SLI predicate."""</span></span>
+<span id="cb6-62"><a href="#cb6-62" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">len</span>(events) <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb6-63"><a href="#cb6-63" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="bu">float</span>(<span class="st">"nan"</span>)</span>
+<span id="cb6-64"><a href="#cb6-64" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">float</span>(satisfies.mean())</span>
+<span id="cb6-65"><a href="#cb6-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-66"><a href="#cb6-66" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> error_budget_remaining(sli: <span class="bu">float</span>, slo_target: <span class="bu">float</span>) <span class="op">-&gt;</span> <span class="bu">float</span>:</span>
+<span id="cb6-67"><a href="#cb6-67" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""1.0 → full budget; 0.0 → fully burnt; negative → over budget."""</span></span>
+<span id="cb6-68"><a href="#cb6-68" aria-hidden="true" tabindex="-1"></a>    budget <span class="op">=</span> <span class="fl">1.0</span> <span class="op">-</span> slo_target</span>
+<span id="cb6-69"><a href="#cb6-69" aria-hidden="true" tabindex="-1"></a>    burnt <span class="op">=</span> <span class="bu">max</span>(<span class="fl">0.0</span>, slo_target <span class="op">-</span> sli)</span>
+<span id="cb6-70"><a href="#cb6-70" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">1.0</span> <span class="op">-</span> burnt <span class="op">/</span> budget <span class="cf">if</span> budget <span class="op">&gt;</span> <span class="dv">0</span> <span class="cf">else</span> <span class="fl">0.0</span></span>
+<span id="cb6-71"><a href="#cb6-71" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-72"><a href="#cb6-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-73"><a href="#cb6-73" aria-hidden="true" tabindex="-1"></a>Two alerting rules that come from this (*Site Reliability Workbook*, Chapter 5 on alerting):</span>
+<span id="cb6-74"><a href="#cb6-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-75"><a href="#cb6-75" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Fast burn**: budget burns at &gt; 14.4× nominal rate over 1 hour → page on-call. (An hour of this rate exhausts a 28-day budget in ~2 days.)</span>
+<span id="cb6-76"><a href="#cb6-76" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Slow burn**: budget burns at &gt; 6× nominal rate over 6 hours → ticket, not page.</span>
+<span id="cb6-77"><a href="#cb6-77" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-78"><a href="#cb6-78" aria-hidden="true" tabindex="-1"></a>The multiburn-rate pattern — fast + slow in one alert — is what prevents both "pages for 20 minutes of noise" and "silent slow leaks that take weeks to notice."</span>
+<span id="cb6-79"><a href="#cb6-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-80"><a href="#cb6-80" aria-hidden="true" tabindex="-1"></a><span class="fu">## Observability stack</span></span>
+<span id="cb6-81"><a href="#cb6-81" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-82"><a href="#cb6-82" aria-hidden="true" tabindex="-1"></a>Four signal types, each with a canonical tool.</span>
+<span id="cb6-83"><a href="#cb6-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-84"><a href="#cb6-84" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Metrics** — numeric time series, aggregated. Prometheus + Grafana. For model-specific metrics, expose Prometheus <span class="in">`Histogram`</span> and <span class="in">`Counter`</span> instruments from your serving code and scrape them. Alertmanager for alert routing.</span>
+<span id="cb6-85"><a href="#cb6-85" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Logs** — structured events (JSON, one line per event). Loki, ELK, or a cloud equivalent. Every log line carries a <span class="in">`request_id`</span> correlation ID; use it to connect a user-facing issue to the inference it ran.</span>
+<span id="cb6-86"><a href="#cb6-86" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Traces** — distributed call paths. OpenTelemetry is the vendor-neutral spec; Jaeger / Tempo / Datadog APM consume it. A single inference crosses an API gateway, a feature-store lookup, the model forward pass, and a logging write — each a span, all tied by trace ID.</span>
+<span id="cb6-87"><a href="#cb6-87" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Errors** — stack traces grouped by signature. Sentry.</span>
+<span id="cb6-88"><a href="#cb6-88" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-89"><a href="#cb6-89" aria-hidden="true" tabindex="-1"></a>A practical sketch, with OpenTelemetry layered over the FastAPI service from <span class="co">[</span><span class="ot">Lecture 4</span><span class="co">](04-deployment.qmd)</span>:</span>
+<span id="cb6-90"><a href="#cb6-90" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-91"><a href="#cb6-91" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb6-92"><a href="#cb6-92" aria-hidden="true" tabindex="-1"></a><span class="co"># monitoring/instrument.py</span></span>
+<span id="cb6-93"><a href="#cb6-93" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry <span class="im">import</span> trace, metrics</span>
+<span id="cb6-94"><a href="#cb6-94" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.exporter.otlp.proto.grpc.metric_exporter <span class="im">import</span> OTLPMetricExporter</span>
+<span id="cb6-95"><a href="#cb6-95" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.exporter.otlp.proto.grpc.trace_exporter <span class="im">import</span> OTLPSpanExporter</span>
+<span id="cb6-96"><a href="#cb6-96" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.instrumentation.fastapi <span class="im">import</span> FastAPIInstrumentor</span>
+<span id="cb6-97"><a href="#cb6-97" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.sdk.metrics <span class="im">import</span> MeterProvider</span>
+<span id="cb6-98"><a href="#cb6-98" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.sdk.metrics.export <span class="im">import</span> PeriodicExportingMetricReader</span>
+<span id="cb6-99"><a href="#cb6-99" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.sdk.resources <span class="im">import</span> Resource</span>
+<span id="cb6-100"><a href="#cb6-100" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.sdk.trace <span class="im">import</span> TracerProvider</span>
+<span id="cb6-101"><a href="#cb6-101" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry.sdk.trace.export <span class="im">import</span> BatchSpanProcessor</span>
+<span id="cb6-102"><a href="#cb6-102" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-103"><a href="#cb6-103" aria-hidden="true" tabindex="-1"></a>RESOURCE <span class="op">=</span> Resource.create({</span>
+<span id="cb6-104"><a href="#cb6-104" aria-hidden="true" tabindex="-1"></a>    <span class="st">"service.name"</span>: <span class="st">"credit-scoring"</span>,</span>
+<span id="cb6-105"><a href="#cb6-105" aria-hidden="true" tabindex="-1"></a>    <span class="st">"service.version"</span>: <span class="st">"credit-default@v2.3"</span>,</span>
+<span id="cb6-106"><a href="#cb6-106" aria-hidden="true" tabindex="-1"></a>    <span class="st">"deployment.environment"</span>: <span class="st">"production"</span>,</span>
+<span id="cb6-107"><a href="#cb6-107" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb6-108"><a href="#cb6-108" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-109"><a href="#cb6-109" aria-hidden="true" tabindex="-1"></a><span class="co"># Traces</span></span>
+<span id="cb6-110"><a href="#cb6-110" aria-hidden="true" tabindex="-1"></a>tracer_provider <span class="op">=</span> TracerProvider(resource<span class="op">=</span>RESOURCE)</span>
+<span id="cb6-111"><a href="#cb6-111" aria-hidden="true" tabindex="-1"></a>tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))</span>
+<span id="cb6-112"><a href="#cb6-112" aria-hidden="true" tabindex="-1"></a>trace.set_tracer_provider(tracer_provider)</span>
+<span id="cb6-113"><a href="#cb6-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-114"><a href="#cb6-114" aria-hidden="true" tabindex="-1"></a><span class="co"># Metrics</span></span>
+<span id="cb6-115"><a href="#cb6-115" aria-hidden="true" tabindex="-1"></a>meter_provider <span class="op">=</span> MeterProvider(</span>
+<span id="cb6-116"><a href="#cb6-116" aria-hidden="true" tabindex="-1"></a>    resource<span class="op">=</span>RESOURCE,</span>
+<span id="cb6-117"><a href="#cb6-117" aria-hidden="true" tabindex="-1"></a>    metric_readers<span class="op">=</span>[PeriodicExportingMetricReader(OTLPMetricExporter())],</span>
+<span id="cb6-118"><a href="#cb6-118" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-119"><a href="#cb6-119" aria-hidden="true" tabindex="-1"></a>metrics.set_meter_provider(meter_provider)</span>
+<span id="cb6-120"><a href="#cb6-120" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-121"><a href="#cb6-121" aria-hidden="true" tabindex="-1"></a>tracer <span class="op">=</span> trace.get_tracer(<span class="va">__name__</span>)</span>
+<span id="cb6-122"><a href="#cb6-122" aria-hidden="true" tabindex="-1"></a>meter <span class="op">=</span> metrics.get_meter(<span class="va">__name__</span>)</span>
+<span id="cb6-123"><a href="#cb6-123" aria-hidden="true" tabindex="-1"></a>prediction_count <span class="op">=</span> meter.create_counter(</span>
+<span id="cb6-124"><a href="#cb6-124" aria-hidden="true" tabindex="-1"></a>    <span class="st">"model.predictions"</span>,</span>
+<span id="cb6-125"><a href="#cb6-125" aria-hidden="true" tabindex="-1"></a>    description<span class="op">=</span><span class="st">"Number of predictions served"</span>,</span>
+<span id="cb6-126"><a href="#cb6-126" aria-hidden="true" tabindex="-1"></a>    unit<span class="op">=</span><span class="st">"1"</span>,</span>
+<span id="cb6-127"><a href="#cb6-127" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-128"><a href="#cb6-128" aria-hidden="true" tabindex="-1"></a>prediction_score <span class="op">=</span> meter.create_histogram(</span>
+<span id="cb6-129"><a href="#cb6-129" aria-hidden="true" tabindex="-1"></a>    <span class="st">"model.prediction_score"</span>,</span>
+<span id="cb6-130"><a href="#cb6-130" aria-hidden="true" tabindex="-1"></a>    description<span class="op">=</span><span class="st">"Distribution of predicted probabilities"</span>,</span>
+<span id="cb6-131"><a href="#cb6-131" aria-hidden="true" tabindex="-1"></a>    unit<span class="op">=</span><span class="st">"1"</span>,</span>
+<span id="cb6-132"><a href="#cb6-132" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-133"><a href="#cb6-133" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-134"><a href="#cb6-134" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> instrument(app) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb6-135"><a href="#cb6-135" aria-hidden="true" tabindex="-1"></a>    FastAPIInstrumentor.instrument_app(app, tracer_provider<span class="op">=</span>tracer_provider)</span>
+<span id="cb6-136"><a href="#cb6-136" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-137"><a href="#cb6-137" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-138"><a href="#cb6-138" aria-hidden="true" tabindex="-1"></a>The two tools you most often see for ML specifically, on top of this stack:</span>
+<span id="cb6-139"><a href="#cb6-139" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-140"><a href="#cb6-140" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**MLflow + Grafana.** MLflow stores run-level metadata (model registry, eval metrics at training time). Grafana queries Prometheus at serving time. The pattern: the training eval metric and the production serving metric are plotted *side by side* on the same dashboard so regressions are visible on sight.</span>
+<span id="cb6-141"><a href="#cb6-141" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Evidently / WhyLogs / Arize / Fiddler / NannyML.** Drift and data-quality tooling with dashboards that layer on top of the metrics stack. Evidently is open source and the lowest-friction entry point; the commercial options add serving-path hooks and PII controls.</span>
+<span id="cb6-142"><a href="#cb6-142" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-143"><a href="#cb6-143" aria-hidden="true" tabindex="-1"></a><span class="fu">## Data drift vs concept drift</span></span>
+<span id="cb6-144"><a href="#cb6-144" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-145"><a href="#cb6-145" aria-hidden="true" tabindex="-1"></a>The distinction that matters. Let $x$ be features and $y$ be the label.</span>
+<span id="cb6-146"><a href="#cb6-146" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-147"><a href="#cb6-147" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Data drift** (also called covariate shift): $p(x)$ changes. The feature distribution looks different from training. Doesn't automatically mean the model got worse — if $p(y|x)$ is stable, a well-generalising model handles new inputs fine.</span>
+<span id="cb6-148"><a href="#cb6-148" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Concept drift**: $p(y|x)$ changes. The same input now implies a different output. This *always* degrades performance; retraining is required.</span>
+<span id="cb6-149"><a href="#cb6-149" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Label shift**: $p(y)$ changes with $p(x|y)$ stable. Different phenomenon again; matters mostly for class-imbalanced problems where prior re-weighting becomes necessary.</span>
+<span id="cb6-150"><a href="#cb6-150" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-151"><a href="#cb6-151" aria-hidden="true" tabindex="-1"></a>**Why you detect data drift anyway.** Even though data drift alone doesn't guarantee a quality drop, it's often the earliest *detectable* signal that something upstream changed — a new product category, a changed source system, a bug in a feature pipeline. It's a leading indicator that justifies a closer look at concept drift (which you often can't measure yet because labels haven't arrived). Huyen 2022, chapter 8, makes this point crisply: drift monitoring is cheap and early; accuracy monitoring is honest and late.</span>
+<span id="cb6-152"><a href="#cb6-152" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-153"><a href="#cb6-153" aria-hidden="true" tabindex="-1"></a>**Picking a test.** Different test for different feature type.</span>
+<span id="cb6-154"><a href="#cb6-154" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-155"><a href="#cb6-155" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Feature type <span class="pp">|</span> Test <span class="pp">|</span> Flag threshold (rules of thumb) <span class="pp">|</span></span>
+<span id="cb6-156"><a href="#cb6-156" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
+<span id="cb6-157"><a href="#cb6-157" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Continuous <span class="pp">|</span> Kolmogorov–Smirnov two-sample <span class="pp">|</span> p-value &lt; 0.05 (or Bonferroni-corrected for many features) <span class="pp">|</span></span>
+<span id="cb6-158"><a href="#cb6-158" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Continuous <span class="pp">|</span> Population Stability Index (PSI) <span class="pp">|</span> PSI &gt; 0.1 = investigate; &gt; 0.25 = material shift <span class="pp">|</span></span>
+<span id="cb6-159"><a href="#cb6-159" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Continuous <span class="pp">|</span> Wasserstein distance (1D) <span class="pp">|</span> Normalise by training std; track trend, not threshold <span class="pp">|</span></span>
+<span id="cb6-160"><a href="#cb6-160" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Categorical <span class="pp">|</span> Chi-square two-sample <span class="pp">|</span> p-value &lt; 0.05 (Bonferroni-corrected) <span class="pp">|</span></span>
+<span id="cb6-161"><a href="#cb6-161" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Categorical <span class="pp">|</span> PSI on binned frequencies <span class="pp">|</span> Same thresholds as continuous PSI <span class="pp">|</span></span>
+<span id="cb6-162"><a href="#cb6-162" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Multivariate <span class="pp">|</span> Maximum Mean Discrepancy (MMD) <span class="pp">|</span> Permutation-based p-value <span class="pp">|</span></span>
+<span id="cb6-163"><a href="#cb6-163" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Multivariate <span class="pp">|</span> Classifier two-sample test <span class="pp">|</span> AUC &gt;&gt; 0.5 indicates distinguishable distributions <span class="pp">|</span></span>
+<span id="cb6-164"><a href="#cb6-164" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-165"><a href="#cb6-165" aria-hidden="true" tabindex="-1"></a>A reference implementation of PSI:</span>
+<span id="cb6-166"><a href="#cb6-166" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-167"><a href="#cb6-167" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb6-168"><a href="#cb6-168" aria-hidden="true" tabindex="-1"></a><span class="co"># monitoring/drift.py</span></span>
+<span id="cb6-169"><a href="#cb6-169" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb6-170"><a href="#cb6-170" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-171"><a href="#cb6-171" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> psi(reference: np.ndarray, current: np.ndarray, bins: <span class="bu">int</span> <span class="op">=</span> <span class="dv">10</span>) <span class="op">-&gt;</span> <span class="bu">float</span>:</span>
+<span id="cb6-172"><a href="#cb6-172" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Population Stability Index between two distributions.</span></span>
+<span id="cb6-173"><a href="#cb6-173" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-174"><a href="#cb6-174" aria-hidden="true" tabindex="-1"></a><span class="co">    PSI &lt; 0.1  → no meaningful change</span></span>
+<span id="cb6-175"><a href="#cb6-175" aria-hidden="true" tabindex="-1"></a><span class="co">    0.1–0.25   → investigate</span></span>
+<span id="cb6-176"><a href="#cb6-176" aria-hidden="true" tabindex="-1"></a><span class="co">    &gt; 0.25     → material shift, likely retraining territory</span></span>
+<span id="cb6-177"><a href="#cb6-177" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-178"><a href="#cb6-178" aria-hidden="true" tabindex="-1"></a><span class="co">    Reference: Siddiqi, Credit Risk Scorecards (2006).</span></span>
+<span id="cb6-179"><a href="#cb6-179" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb6-180"><a href="#cb6-180" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> reference[<span class="op">~</span>np.isnan(reference)]</span>
+<span id="cb6-181"><a href="#cb6-181" aria-hidden="true" tabindex="-1"></a>    cur <span class="op">=</span> current[<span class="op">~</span>np.isnan(current)]</span>
+<span id="cb6-182"><a href="#cb6-182" aria-hidden="true" tabindex="-1"></a>    quantiles <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">1</span>, bins <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb6-183"><a href="#cb6-183" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Bin by *reference* quantiles so both distributions share the same edges</span></span>
+<span id="cb6-184"><a href="#cb6-184" aria-hidden="true" tabindex="-1"></a>    edges <span class="op">=</span> np.quantile(ref, quantiles)</span>
+<span id="cb6-185"><a href="#cb6-185" aria-hidden="true" tabindex="-1"></a>    edges[<span class="dv">0</span>], edges[<span class="op">-</span><span class="dv">1</span>] <span class="op">=</span> <span class="op">-</span>np.inf, np.inf</span>
+<span id="cb6-186"><a href="#cb6-186" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-187"><a href="#cb6-187" aria-hidden="true" tabindex="-1"></a>    ref_prop <span class="op">=</span> np.histogram(ref, bins<span class="op">=</span>edges)[<span class="dv">0</span>] <span class="op">/</span> <span class="bu">len</span>(ref)</span>
+<span id="cb6-188"><a href="#cb6-188" aria-hidden="true" tabindex="-1"></a>    cur_prop <span class="op">=</span> np.histogram(cur, bins<span class="op">=</span>edges)[<span class="dv">0</span>] <span class="op">/</span> <span class="bu">len</span>(cur)</span>
+<span id="cb6-189"><a href="#cb6-189" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-190"><a href="#cb6-190" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Laplace smoothing to avoid log(0)</span></span>
+<span id="cb6-191"><a href="#cb6-191" aria-hidden="true" tabindex="-1"></a>    eps <span class="op">=</span> <span class="fl">1e-4</span></span>
+<span id="cb6-192"><a href="#cb6-192" aria-hidden="true" tabindex="-1"></a>    ref_prop <span class="op">=</span> np.clip(ref_prop, eps, <span class="va">None</span>)</span>
+<span id="cb6-193"><a href="#cb6-193" aria-hidden="true" tabindex="-1"></a>    cur_prop <span class="op">=</span> np.clip(cur_prop, eps, <span class="va">None</span>)</span>
+<span id="cb6-194"><a href="#cb6-194" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-195"><a href="#cb6-195" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">float</span>(np.<span class="bu">sum</span>((cur_prop <span class="op">-</span> ref_prop) <span class="op">*</span> np.log(cur_prop <span class="op">/</span> ref_prop)))</span>
+<span id="cb6-196"><a href="#cb6-196" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-197"><a href="#cb6-197" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-198"><a href="#cb6-198" aria-hidden="true" tabindex="-1"></a>PSI's value over KS: it's monotone and interpretable (it *is* a symmetrised KL), it's robust to sample size (unlike p-values that get arbitrarily small with large N), and the thresholds 0.1/0.25 are widely used in credit scoring with decades of empirical calibration behind them.</span>
+<span id="cb6-199"><a href="#cb6-199" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-200"><a href="#cb6-200" aria-hidden="true" tabindex="-1"></a>**Caution on multiple testing.** With 200 features, uncorrected 5% tests give you ~10 false positives per run before anything has drifted. Either (a) apply a Bonferroni or Benjamini–Hochberg correction, (b) switch to effect-size metrics like PSI that don't inflate with N, or (c) aggregate per-feature scores into a drift score with a single threshold.</span>
+<span id="cb6-201"><a href="#cb6-201" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-202"><a href="#cb6-202" aria-hidden="true" tabindex="-1"></a><span class="fu">## Incident response — the first three things to check</span></span>
+<span id="cb6-203"><a href="#cb6-203" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-204"><a href="#cb6-204" aria-hidden="true" tabindex="-1"></a>Metrics drop. The alert fires. You have ten minutes before business stakeholders notice. Go through these in order.</span>
+<span id="cb6-205"><a href="#cb6-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-206"><a href="#cb6-206" aria-hidden="true" tabindex="-1"></a>**1. Rollout bug.** Did anything deploy in the last 24 hours — model, serving code, feature pipeline, upstream service?</span>
+<span id="cb6-207"><a href="#cb6-207" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Check the deployment log / CI history.</span>
+<span id="cb6-208"><a href="#cb6-208" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>If yes, roll back first, diagnose second. The SRE principle: reverting is cheap, root-causing is slow.</span>
+<span id="cb6-209"><a href="#cb6-209" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Common fingerprint: metric drop is sharp and coincides with a deploy timestamp within a few minutes.</span>
+<span id="cb6-210"><a href="#cb6-210" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-211"><a href="#cb6-211" aria-hidden="true" tabindex="-1"></a>**2. Upstream data pipeline.** Did a feature source break, silently drop rows, or change schema?</span>
+<span id="cb6-212"><a href="#cb6-212" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Compare feature-null-fraction and feature-cardinality to last week's baseline.</span>
+<span id="cb6-213"><a href="#cb6-213" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Check feature-freshness: is the feature-store last-updated timestamp recent?</span>
+<span id="cb6-214"><a href="#cb6-214" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Common fingerprint: a specific feature's distribution has collapsed (e.g., 100% nulls), or the request count is normal but feature coverage is way down.</span>
+<span id="cb6-215"><a href="#cb6-215" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-216"><a href="#cb6-216" aria-hidden="true" tabindex="-1"></a>**3. Label pipeline / monitoring artifact.** Is the accuracy drop real, or is the labelling itself delayed?</span>
+<span id="cb6-217"><a href="#cb6-217" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Check label arrival-rate and lag.</span>
+<span id="cb6-218"><a href="#cb6-218" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Common fingerprint: metric looks bad on recent data but fine as soon as a few more days of labels arrive. Pattern: "accuracy drop" chases the label-lag curve.</span>
+<span id="cb6-219"><a href="#cb6-219" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-220"><a href="#cb6-220" aria-hidden="true" tabindex="-1"></a>If all three check out and the metric is still off, you have a real concept-drift candidate. Freeze the model, open an incident, start the retraining conversation.</span>
+<span id="cb6-221"><a href="#cb6-221" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-222"><a href="#cb6-222" aria-hidden="true" tabindex="-1"></a>A blameless postmortem (SRE book Chapter 15) is the deliverable for every user-visible incident. Three sections at minimum: *what happened* (timeline), *what caused it* (contributing factors, no blame attribution to people), *what we're changing* (action items with owners and dates). The point is not to punish; it's to make sure the same class of failure costs less next time.</span>
+<span id="cb6-223"><a href="#cb6-223" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-224"><a href="#cb6-224" aria-hidden="true" tabindex="-1"></a><span class="fu">## Shadow and canary as risk mitigation</span></span>
+<span id="cb6-225"><a href="#cb6-225" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-226"><a href="#cb6-226" aria-hidden="true" tabindex="-1"></a>The release patterns from <span class="co">[</span><span class="ot">Lecture 4</span><span class="co">](04-deployment.qmd)</span> are also monitoring patterns. Specifically:</span>
+<span id="cb6-227"><a href="#cb6-227" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-228"><a href="#cb6-228" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Shadow deployment** lets you compute drift / disagreement metrics between v1 (current) and v2 (candidate) on live production traffic, without exposing v2 to users. The main signal: *prediction-disagreement rate*. If v2 agrees with v1 on 97% of cases and the 3% disagreements concentrate on segments where v2's training error was lowest, that's confidence to canary. If the disagreements concentrate on a segment v2 hasn't seen well, pause.</span>
+<span id="cb6-229"><a href="#cb6-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-230"><a href="#cb6-230" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Canary** gives you the same comparison but with real user impact on a small cohort. Watch:</span>
+<span id="cb6-231"><a href="#cb6-231" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>*User-facing metrics*: click-through, conversion, latency complaints. Note these have high variance; use sequential testing (SPRT, mSPRT) rather than peeking at fixed p-values.</span>
+<span id="cb6-232"><a href="#cb6-232" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>*Live quality signals*: for immediate-feedback products (ads, search, recommendations), signals arrive in minutes.</span>
+<span id="cb6-233"><a href="#cb6-233" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>*Error-budget burn rate on the canary cohort*: if v2's errors are concentrated, the budget burns faster on the 5% cohort than on the 95%.</span>
+<span id="cb6-234"><a href="#cb6-234" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-235"><a href="#cb6-235" aria-hidden="true" tabindex="-1"></a>The two together form the standard release pipeline for high-stakes models: shadow for a week, canary at 1% → 5% → 25% → 50% → 100% with dwell times set by error-budget health at each step.</span>
+<span id="cb6-236"><a href="#cb6-236" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-237"><a href="#cb6-237" aria-hidden="true" tabindex="-1"></a><span class="fu">## Retraining triggers — when to kick off a new training job</span></span>
+<span id="cb6-238"><a href="#cb6-238" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-239"><a href="#cb6-239" aria-hidden="true" tabindex="-1"></a>Three valid triggers; one invalid one.</span>
+<span id="cb6-240"><a href="#cb6-240" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-241"><a href="#cb6-241" aria-hidden="true" tabindex="-1"></a>**Time-based** (weekly, nightly). Simplest. Appropriate when the data generating process has known temporal dynamics (ad CTR shifts by day-of-week; recommender freshness matters by hour). Combine with a quality gate — don't promote a retrained model that doesn't beat the current one on hold-out.</span>
+<span id="cb6-242"><a href="#cb6-242" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-243"><a href="#cb6-243" aria-hidden="true" tabindex="-1"></a>**Performance-based**. Trigger when accuracy / AUC / business metric on the ground-truth stream drops below a threshold. The honest trigger, but *delayed* by label-arrival lag. Use as the final gate, not the first-responder.</span>
+<span id="cb6-244"><a href="#cb6-244" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-245"><a href="#cb6-245" aria-hidden="true" tabindex="-1"></a>**Drift-based**. Trigger when PSI on any critical feature exceeds a threshold (e.g., 0.25), *or* when multivariate drift crosses an aggregated threshold. Fast and cheap; noisy enough that you want a secondary check (e.g., drift *and* prediction-distribution shift) before retraining automatically.</span>
+<span id="cb6-246"><a href="#cb6-246" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-247"><a href="#cb6-247" aria-hidden="true" tabindex="-1"></a>**Invalid**: *fire-fighting* retraining — every time a stakeholder complains, retrain. This creates a model whose behaviour is a function of who shouted most recently, not of the data. Resist it; require the complaint be converted into a measurable SLI first.</span>
+<span id="cb6-248"><a href="#cb6-248" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-249"><a href="#cb6-249" aria-hidden="true" tabindex="-1"></a>A composite retraining policy you can run as a scheduled job:</span>
+<span id="cb6-250"><a href="#cb6-250" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-251"><a href="#cb6-251" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb6-252"><a href="#cb6-252" aria-hidden="true" tabindex="-1"></a><span class="co"># monitoring/retrain_decision.py</span></span>
+<span id="cb6-253"><a href="#cb6-253" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dataclasses <span class="im">import</span> dataclass</span>
+<span id="cb6-254"><a href="#cb6-254" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-255"><a href="#cb6-255" aria-hidden="true" tabindex="-1"></a><span class="at">@dataclass</span></span>
+<span id="cb6-256"><a href="#cb6-256" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> RetrainSignals:</span>
+<span id="cb6-257"><a href="#cb6-257" aria-hidden="true" tabindex="-1"></a>    days_since_last_training: <span class="bu">int</span></span>
+<span id="cb6-258"><a href="#cb6-258" aria-hidden="true" tabindex="-1"></a>    max_feature_psi: <span class="bu">float</span>          <span class="co"># worst drift across tracked features</span></span>
+<span id="cb6-259"><a href="#cb6-259" aria-hidden="true" tabindex="-1"></a>    prediction_mean_shift: <span class="bu">float</span>    <span class="co"># standardised mean shift of model scores</span></span>
+<span id="cb6-260"><a href="#cb6-260" aria-hidden="true" tabindex="-1"></a>    val_auc_delta_7d: <span class="bu">float</span>         <span class="co"># AUC drop on labelled data vs training baseline</span></span>
+<span id="cb6-261"><a href="#cb6-261" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-262"><a href="#cb6-262" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> decide_retrain(s: RetrainSignals) <span class="op">-&gt;</span> <span class="bu">tuple</span>[<span class="bu">bool</span>, <span class="bu">str</span>]:</span>
+<span id="cb6-263"><a href="#cb6-263" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> s.days_since_last_training <span class="op">&gt;</span> <span class="dv">30</span>:</span>
+<span id="cb6-264"><a href="#cb6-264" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">True</span>, <span class="st">"time-based: 30-day cadence hit"</span></span>
+<span id="cb6-265"><a href="#cb6-265" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> s.max_feature_psi <span class="op">&gt;</span> <span class="fl">0.25</span> <span class="kw">and</span> <span class="bu">abs</span>(s.prediction_mean_shift) <span class="op">&gt;</span> <span class="fl">0.5</span>:</span>
+<span id="cb6-266"><a href="#cb6-266" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">True</span>, <span class="st">"drift-based: material feature PSI and score shift"</span></span>
+<span id="cb6-267"><a href="#cb6-267" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> s.val_auc_delta_7d <span class="op">&lt;</span> <span class="op">-</span><span class="fl">0.02</span>:</span>
+<span id="cb6-268"><a href="#cb6-268" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">True</span>, <span class="st">"performance-based: val AUC dropped &gt; 2 points"</span></span>
+<span id="cb6-269"><a href="#cb6-269" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="va">False</span>, <span class="st">"within normal operating envelope"</span></span>
+<span id="cb6-270"><a href="#cb6-270" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-271"><a href="#cb6-271" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-272"><a href="#cb6-272" aria-hidden="true" tabindex="-1"></a>The guardrail: before promoting the retrained model, run the standard shadow + canary sequence. Automated retraining doesn't mean automated promotion.</span>
+<span id="cb6-273"><a href="#cb6-273" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-274"><a href="#cb6-274" aria-hidden="true" tabindex="-1"></a><span class="fu">## Auditability — logs you'll be asked for in six months</span></span>
+<span id="cb6-275"><a href="#cb6-275" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-276"><a href="#cb6-276" aria-hidden="true" tabindex="-1"></a>Regulators, incident reviewers, ML Ops teams, legal — all will ask one of two questions in the future: "which model made this decision, and what did it see?" and "can we reconstruct how this model was trained?" Both are a logging problem to solve now.</span>
+<span id="cb6-277"><a href="#cb6-277" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-278"><a href="#cb6-278" aria-hidden="true" tabindex="-1"></a>Three stores you should maintain:</span>
+<span id="cb6-279"><a href="#cb6-279" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-280"><a href="#cb6-280" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Prediction log.** Append-only, per-inference: <span class="in">`request_id`</span>, timestamp, model version, input features (or a hash + reference to a feature snapshot), prediction, downstream outcome (joined asynchronously). Partition by day; retention policy decided by your privacy posture.</span>
+<span id="cb6-281"><a href="#cb6-281" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Feature snapshot store.** For regulated use cases: a rolling archive of the exact feature values a decision was made on, independent of whether the online feature store has rotated them since.</span>
+<span id="cb6-282"><a href="#cb6-282" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Immutable model registry.** Every deployed model version is immutable — you never overwrite v2.3, you publish v2.4. MLflow Model Registry and SageMaker Model Registry both enforce this. Metadata includes training git SHA, training-data DVC hash, training environment digest, eval metrics, and deployment history.</span>
+<span id="cb6-283"><a href="#cb6-283" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-284"><a href="#cb6-284" aria-hidden="true" tabindex="-1"></a>Privacy concerns are the hard part of prediction logging. Options:</span>
+<span id="cb6-285"><a href="#cb6-285" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-286"><a href="#cb6-286" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Hash the PII features** before logging; store the hash. Loses debuggability of individual cases.</span>
+<span id="cb6-287"><a href="#cb6-287" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Store full features but with tight access control + retention limits** (30/60/90 days). Keeps debugging alive; needs an access-review process.</span>
+<span id="cb6-288"><a href="#cb6-288" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Differential-privacy-protected aggregates** for drift monitoring when individual-level logging is forbidden.</span>
+<span id="cb6-289"><a href="#cb6-289" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-290"><a href="#cb6-290" aria-hidden="true" tabindex="-1"></a><span class="fu">## Failure modes and diagnostics — monitoring edition</span></span>
+<span id="cb6-291"><a href="#cb6-291" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-292"><a href="#cb6-292" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Alert that nobody responds to.** The silent killer. Every alert must have a runbook link and a named owner. If an alert fires for the second time in a month without action, delete it — the signal is actively training people to ignore the console.</span>
+<span id="cb6-293"><a href="#cb6-293" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Drift test that fires on Monday morning every week.** You're detecting weekday-vs-weekend seasonality as "drift." Fix: use a rolling reference window that includes the full seasonal period, or model the seasonal baseline explicitly before computing drift.</span>
+<span id="cb6-294"><a href="#cb6-294" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**PSI fires on an ID-like column.** Someone added a feature that's a quasi-identifier (user ID, session hash) with high cardinality and natural turnover. Every week it "drifts" by 100% because the users are different users. Fix: don't drift-monitor high-cardinality quasi-identifier columns.</span>
+<span id="cb6-295"><a href="#cb6-295" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**p99 latency rises slowly for 3 days before the alert fires.** Your alerting window was too wide and smoothed out the ramp. Fix: multi-window burn-rate alert (fast burn over 1h *and* slow burn over 6h), not a single threshold.</span>
+<span id="cb6-296"><a href="#cb6-296" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Prediction distribution looks identical but accuracy drops.** $p(x)$ stable, $p(y|x)$ changed — classic concept drift. Your drift tests can't see it; only the labelled-eval signal will. Instrument the ground-truth path.</span>
+<span id="cb6-297"><a href="#cb6-297" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**"Our monitor says we're fine but users are complaining."** Your SLIs don't cover the user-facing dimension that's broken. Add the user-facing metric (e.g., recommendation diversity, response relevance) to the monitoring surface. SLIs are a model of what matters; it's not uncommon to discover the model was incomplete.</span>
+<span id="cb6-298"><a href="#cb6-298" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-299"><a href="#cb6-299" aria-hidden="true" tabindex="-1"></a><span class="fu">## The sketch of a production ML service — all five lectures at once</span></span>
+<span id="cb6-300"><a href="#cb6-300" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-303"><a href="#cb6-303" aria-hidden="true" tabindex="-1"></a><span class="in">```{mermaid}</span></span>
+<span id="cb6-304"><a href="#cb6-304" aria-hidden="true" tabindex="-1"></a>flowchart TB</span>
+<span id="cb6-305"><a href="#cb6-305" aria-hidden="true" tabindex="-1"></a>    subgraph Build <span class="fu">time</span></span>
+<span id="cb6-306"><a href="#cb6-306" aria-hidden="true" tabindex="-1"></a>        G[Git SHA] --&gt; P1[Pipeline: Dagster]</span>
+<span id="cb6-307"><a href="#cb6-307" aria-hidden="true" tabindex="-1"></a>        D1[DVC data hash] --&gt; P1</span>
+<span id="cb6-308"><a href="#cb6-308" aria-hidden="true" tabindex="-1"></a>        E1[Env: locked requirements + Dockerfile] --&gt; P1</span>
+<span id="cb6-309"><a href="#cb6-309" aria-hidden="true" tabindex="-1"></a>        P1 --&gt; R1[MLflow Run]</span>
+<span id="cb6-310"><a href="#cb6-310" aria-hidden="true" tabindex="-1"></a>        R1 --&gt; Reg[Model Registry]</span>
+<span id="cb6-311"><a href="#cb6-311" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb6-312"><a href="#cb6-312" aria-hidden="true" tabindex="-1"></a>    subgraph Deploy <span class="fu">time</span></span>
+<span id="cb6-313"><a href="#cb6-313" aria-hidden="true" tabindex="-1"></a>        Reg --&gt; Can[Canary: <span class="dv">5</span>% traffic]</span>
+<span id="cb6-314"><a href="#cb6-314" aria-hidden="true" tabindex="-1"></a>        Reg --&gt; Prod[Prod: <span class="dv">95</span>% traffic]</span>
+<span id="cb6-315"><a href="#cb6-315" aria-hidden="true" tabindex="-1"></a>        Can --&gt; LB[Load Balancer]</span>
+<span id="cb6-316"><a href="#cb6-316" aria-hidden="true" tabindex="-1"></a>        Prod --&gt; LB</span>
+<span id="cb6-317"><a href="#cb6-317" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb6-318"><a href="#cb6-318" aria-hidden="true" tabindex="-1"></a>    subgraph Run <span class="fu">time</span></span>
+<span id="cb6-319"><a href="#cb6-319" aria-hidden="true" tabindex="-1"></a>        U[User request] --&gt; LB</span>
+<span id="cb6-320"><a href="#cb6-320" aria-hidden="true" tabindex="-1"></a>        LB --&gt; SV[FastAPI / Ray Serve / Triton]</span>
+<span id="cb6-321"><a href="#cb6-321" aria-hidden="true" tabindex="-1"></a>        FS[(Feature Store)] --&gt; SV</span>
+<span id="cb6-322"><a href="#cb6-322" aria-hidden="true" tabindex="-1"></a>        SV --&gt; Resp[Response]</span>
+<span id="cb6-323"><a href="#cb6-323" aria-hidden="true" tabindex="-1"></a>        SV --&gt; M[Metrics: Prometheus]</span>
+<span id="cb6-324"><a href="#cb6-324" aria-hidden="true" tabindex="-1"></a>        SV --&gt; L[Logs: structured]</span>
+<span id="cb6-325"><a href="#cb6-325" aria-hidden="true" tabindex="-1"></a>        SV --&gt; T[Traces: OTel]</span>
+<span id="cb6-326"><a href="#cb6-326" aria-hidden="true" tabindex="-1"></a>        SV --&gt; PL[(Prediction <span class="fu">log</span>)]</span>
+<span id="cb6-327"><a href="#cb6-327" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb6-328"><a href="#cb6-328" aria-hidden="true" tabindex="-1"></a>    subgraph Monitor loop</span>
+<span id="cb6-329"><a href="#cb6-329" aria-hidden="true" tabindex="-1"></a>        M --&gt; G1[Grafana + Alertmanager]</span>
+<span id="cb6-330"><a href="#cb6-330" aria-hidden="true" tabindex="-1"></a>        PL --&gt; D[Drift tests + <span class="fu">eval</span>]</span>
+<span id="cb6-331"><a href="#cb6-331" aria-hidden="true" tabindex="-1"></a>        D --&gt; RT[Retrain decision]</span>
+<span id="cb6-332"><a href="#cb6-332" aria-hidden="true" tabindex="-1"></a>        RT -.-&gt; P1</span>
+<span id="cb6-333"><a href="#cb6-333" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb6-334"><a href="#cb6-334" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-335"><a href="#cb6-335" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-336"><a href="#cb6-336" aria-hidden="true" tabindex="-1"></a>Build-time reproducibility (L3) feeds a registered model (L2). The registered model deploys with release safety (L4) to a running endpoint that is observed, SLO-governed, and drift-monitored (L5). When monitoring signals a real degradation, the feedback loop re-enters L3 and the cycle runs again. That loop *is* MLOps; everything in this course was a piece of it.</span>
+<span id="cb6-337"><a href="#cb6-337" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-338"><a href="#cb6-338" aria-hidden="true" tabindex="-1"></a><span class="fu">## References</span></span>
+<span id="cb6-339"><a href="#cb6-339" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-340"><a href="#cb6-340" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Sculley, D. et al.** "Hidden Technical Debt in Machine Learning Systems." *NeurIPS 2015*. &lt;https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html&gt;. The sections on *entanglement*, *correction cascades*, and *undeclared consumers* describe the monitoring blind spots that this lecture's observability stack is designed to make visible.</span>
+<span id="cb6-341"><a href="#cb6-341" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Breck, Eric et al.** "The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction." *IEEE BigData 2017*. <span class="ot">&lt;https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/&gt;</span>. Monitoring Tests section is the specific checklist to run against an ML service.</span>
+<span id="cb6-342"><a href="#cb6-342" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Beyer, Betsy et al. (eds.)** *Site Reliability Engineering*. O'Reilly, 2016. Chapters 3 (Embracing Risk), 4 (Service Level Objectives), 6 (Monitoring Distributed Systems), 12 (Effective Troubleshooting), and 15 (Postmortem Culture). Free online: <span class="ot">&lt;https://sre.google/sre-book/table-of-contents/&gt;</span>.</span>
+<span id="cb6-343"><a href="#cb6-343" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Beyer, Betsy et al. (eds.)** *The Site Reliability Workbook*. O'Reilly, 2018. Chapter 5 on alerting with multi-window burn-rate alerts is the companion to SRE book chapter 4. Free: <span class="ot">&lt;https://sre.google/workbook/table-of-contents/&gt;</span>.</span>
+<span id="cb6-344"><a href="#cb6-344" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Huyen, Chip.** *Designing Machine Learning Systems*. O'Reilly, 2022. Chapter 8 (Data Distribution Shifts and Monitoring) is the ML-specific companion to the SRE monitoring chapters.</span>
+<span id="cb6-345"><a href="#cb6-345" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Kleppmann, Martin.** *Designing Data-Intensive Applications*. O'Reilly, 2017. Chapters on reliability, scalability, and maintainability (1), plus derived data and streaming (11) — the general systems foundation under this material.</span>
+<span id="cb6-346"><a href="#cb6-346" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Siddiqi, Naeem.** *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring* (2nd ed.). Wiley, 2017. The industrial source of the PSI 0.1 / 0.25 thresholds.</span>
+<span id="cb6-347"><a href="#cb6-347" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Prometheus docs.** <span class="ot">&lt;https://prometheus.io/docs/introduction/overview/&gt;</span>. Especially the sections on histograms (for latency) and recording rules (for SLO burn-rate computations).</span>
+<span id="cb6-348"><a href="#cb6-348" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Grafana docs.** <span class="ot">&lt;https://grafana.com/docs/grafana/latest/&gt;</span>.</span>
+<span id="cb6-349"><a href="#cb6-349" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**OpenTelemetry docs.** <span class="ot">&lt;https://opentelemetry.io/docs/&gt;</span>. The vendor-neutral tracing/metrics spec; portable across Jaeger, Tempo, Datadog, Honeycomb.</span>
+<span id="cb6-350"><a href="#cb6-350" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Evidently docs.** <span class="ot">&lt;https://docs.evidentlyai.com/&gt;</span>. Reference / current comparison for data and model drift, with ready dashboards.</span>
+<span id="cb6-351"><a href="#cb6-351" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**MLflow Model Registry docs.** <span class="ot">&lt;https://mlflow.org/docs/latest/model-registry.html&gt;</span>.</span>
+<span id="cb6-352"><a href="#cb6-352" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-353"><a href="#cb6-353" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
+<span id="cb6-354"><a href="#cb6-354" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-355"><a href="#cb6-355" aria-hidden="true" tabindex="-1"></a>Return to the <span class="co">[</span><span class="ot">course home</span><span class="co">](../index.qmd)</span>, or work through <span class="co">[</span><span class="ot">Lab 1 — Config-driven training pipeline</span><span class="co">](../labs/01-config-driven-pipeline.qmd)</span> to put L3–L5 into a single running example end-to-end.</span>
+</code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">

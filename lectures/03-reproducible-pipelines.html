@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Orchestration, data versioning, environment pinning, and pipeline testing — the four axes along which ML pipelines go irreproducible, and the tooling that pins each one down.">
 
 <title>3 · Reproducible pipelines – MLOps — AIRINA Labs</title>
 <style>
@@ -85,9 +86,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-c36e5510a9883e0173856dce3fa20177.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-8257bcfefb53ce571a305e9cff3adb0f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-c36e5510a9883e0173856dce3fa20177.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-78089faa40d358c8e51550ff2f24e814.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-a8b0219742e85bcefcb71ef9e5640123.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-78089faa40d358c8e51550ff2f24e814.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -116,6 +117,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 <style>html{ scroll-behavior: smooth; }</style>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
 
 
 <link rel="stylesheet" href="../assets/styles.css">
@@ -492,10 +496,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#the-pattern" id="toc-the-pattern" class="nav-link active" data-scroll-target="#the-pattern">The pattern</a></li>
-  <li><a href="#minimum-viable-tool-a-makefile-python-scripts" id="toc-minimum-viable-tool-a-makefile-python-scripts" class="nav-link" data-scroll-target="#minimum-viable-tool-a-makefile-python-scripts">Minimum-viable tool: a Makefile + Python scripts</a></li>
-  <li><a href="#when-make-is-not-enough" id="toc-when-make-is-not-enough" class="nav-link" data-scroll-target="#when-make-is-not-enough">When Make is not enough</a></li>
+  <li><a href="#what-youll-get-from-this-lecture" id="toc-what-youll-get-from-this-lecture" class="nav-link active" data-scroll-target="#what-youll-get-from-this-lecture">What you’ll get from this lecture</a></li>
+  <li><a href="#what-reproducibility-means-for-ml" id="toc-what-reproducibility-means-for-ml" class="nav-link" data-scroll-target="#what-reproducibility-means-for-ml">What reproducibility means for ML</a></li>
+  <li><a href="#orchestration-picking-a-dag-runner" id="toc-orchestration-picking-a-dag-runner" class="nav-link" data-scroll-target="#orchestration-picking-a-dag-runner">Orchestration — picking a DAG runner</a></li>
   <li><a href="#data-versioning" id="toc-data-versioning" class="nav-link" data-scroll-target="#data-versioning">Data versioning</a></li>
+  <li><a href="#environment-reproducibility" id="toc-environment-reproducibility" class="nav-link" data-scroll-target="#environment-reproducibility">Environment reproducibility</a></li>
+  <li><a href="#pipeline-testing-data-contracts-and-smoke-tests" id="toc-pipeline-testing-data-contracts-and-smoke-tests" class="nav-link" data-scroll-target="#pipeline-testing-data-contracts-and-smoke-tests">Pipeline testing — data contracts and smoke tests</a></li>
+  <li><a href="#failure-modes-and-diagnostics" id="toc-failure-modes-and-diagnostics" class="nav-link" data-scroll-target="#failure-modes-and-diagnostics">Failure modes and diagnostics</a></li>
+  <li><a href="#end-to-end-dagster-dvc-mlflow" id="toc-end-to-end-dagster-dvc-mlflow" class="nav-link" data-scroll-target="#end-to-end-dagster-dvc-mlflow">End-to-end: Dagster + DVC + MLflow</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   <li><a href="#next" id="toc-next" class="nav-link" data-scroll-target="#next">Next</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/AIRINA-Labs/mlops/edit/main/lectures/03-reproducible-pipelines.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/AIRINA-Labs/mlops/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
@@ -507,9 +516,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../lectures/01-what-mlops-solves.html">Lectures</a></li><li class="breadcrumb-item"><a href="../lectures/03-reproducible-pipelines.html">3 · Reproducible pipelines</a></li></ol></nav>
 <div class="quarto-title">
 <div class="quarto-title-block"><div><h1 class="title">3 · Reproducible pipelines</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
-<p class="subtitle lead">Configs, DAGs, and artifacts you can actually re-run</p>
+<p class="subtitle lead">Same code + same data + same environment → same model</p>
 </div>
 
+<div>
+  <div class="description">
+    Orchestration, data versioning, environment pinning, and pipeline testing — the four axes along which ML pipelines go irreproducible, and the tooling that pins each one down.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -524,78 +538,362 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div class="callout callout-style-default callout-warning callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Status
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Draft outline — full content to follow.</p>
-</div>
-</div>
-<section id="the-pattern" class="level2">
-<h2 class="anchored" data-anchor-id="the-pattern">The pattern</h2>
-<p>A training pipeline is a <strong>DAG of steps</strong> (ingest → clean → feature → train → evaluate → package), each step:</p>
+<section id="what-youll-get-from-this-lecture" class="level2">
+<h2 class="anchored" data-anchor-id="what-youll-get-from-this-lecture">What you’ll get from this lecture</h2>
+<p>By the end of this page you’ll be able to:</p>
 <ul>
-<li>consuming named inputs,</li>
-<li>producing named outputs,</li>
-<li>re-running only when its inputs or code change.</li>
+<li>State the three axes along which an ML pipeline can become irreproducible, and which tool pins each one.</li>
+<li>Pick between Airflow, Dagster, Prefect, and Kubeflow Pipelines given team constraints — not “best tool in the abstract” but <em>best under what</em>.</li>
+<li>Version datasets with DVC or LakeFS and explain why <code>git-lfs</code> alone is insufficient.</li>
+<li>Pin a Python environment that still builds twelve months later, GPU drivers included.</li>
+<li>Write data-contract tests that fail <em>before</em> a training run wastes four GPU-hours on silently corrupted features.</li>
 </ul>
-<p>Three conventions make it reproducible:</p>
+</section>
+<section id="what-reproducibility-means-for-ml" class="level2">
+<h2 class="anchored" data-anchor-id="what-reproducibility-means-for-ml">What reproducibility means for ML</h2>
+<p>Classical software reproducibility: same source → same binary. ML pipelines have <strong>three</strong> moving pieces, and each one has its own failure mode:</p>
 <ol type="1">
-<li><strong>Config-driven</strong>: every parameter lives in a YAML/TOML file, never hard-coded.</li>
-<li><strong>Deterministic</strong>: fixed random seeds, pinned environments, hashed data.</li>
-<li><strong>Idempotent</strong>: running the pipeline twice on the same inputs produces identical outputs.</li>
+<li><strong>Code.</strong> Same model class, same training loop. Pinned via git SHA — the well-solved axis.</li>
+<li><strong>Data.</strong> The input rows, the labels, the schema, the upstream transformations. Pinned via content-hashed dataset versioning (DVC, LakeFS, Delta Lake).</li>
+<li><strong>Environment.</strong> The Python version, every direct and transitive dependency, the CUDA runtime, the NVIDIA driver, the OS libc. Pinned via lockfiles plus container images.</li>
 </ol>
+<p>Miss any one of these and “re-run last month’s training” becomes an archaeology expedition. Sculley et al.&nbsp;2015 called the accumulated consequence of these gaps <em>technical debt</em>; it compounds faster in ML than in classical systems because the three axes interact (a driver update changes a kernel choice changes a determinism guarantee changes a training curve).</p>
+<p><strong>The test that matters.</strong> Six months after a model shipped to production, delete everything but your git repo and your artifact registry. Can you rebuild the exact same model file, byte-identical or within documented numerical tolerance? If no, you have a reproducibility gap — and it is almost always on axis 2 or axis 3.</p>
 </section>
-<section id="minimum-viable-tool-a-makefile-python-scripts" class="level2">
-<h2 class="anchored" data-anchor-id="minimum-viable-tool-a-makefile-python-scripts">Minimum-viable tool: a Makefile + Python scripts</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode makefile code-with-copy"><code class="sourceCode makefile"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Makefile</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="dv">data/clean.parquet:</span><span class="dt"> data/raw.parquet src/clean.py config.yaml</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="er">    </span>python src/clean.py --config config.yaml</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="dv">features/features.parquet:</span><span class="dt"> data/clean.parquet src/features.py config.yaml</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="er">    </span>python src/features.py --config config.yaml</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="dv">model.pkl:</span><span class="dt"> features/features.parquet src/train.py config.yaml</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="er">    </span>python src/train.py --config config.yaml</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="dv">eval.json:</span><span class="dt"> model.pkl features/features.parquet src/evaluate.py</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="er">    </span>python src/evaluate.py</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="ot">.PHONY:</span><span class="dt"> all clean</span></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="dv">all:</span><span class="dt"> eval.json</span></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="dv">clean:</span></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="er">    </span>rm -rf data/clean.parquet features/ model.pkl eval.json</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p><code>make all</code> re-runs only what’s out of date. That’s 80% of what Airflow gives you.</p>
-</section>
-<section id="when-make-is-not-enough" class="level2">
-<h2 class="anchored" data-anchor-id="when-make-is-not-enough">When Make is not enough</h2>
+<section id="orchestration-picking-a-dag-runner" class="level2">
+<h2 class="anchored" data-anchor-id="orchestration-picking-a-dag-runner">Orchestration — picking a DAG runner</h2>
+<p>A training pipeline is a DAG of steps: ingest → validate → clean → feature → train → evaluate → register. Each step consumes named inputs and produces named outputs; the orchestrator decides what to re-run when, parallelises what can fan out, and surfaces failures.</p>
+<div class="cell" data-layout-align="default">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>flowchart LR</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    A[Ingest raw] --&gt; B[Validate schema]</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    B --&gt; C[Clean + impute]</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    C --&gt; D[Feature engineer]</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    D --&gt; E[Train]</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    D --&gt; F[Eval set split]</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    E --&gt; G[Evaluate]</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    F --&gt; G</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    G --&gt; H[Register to MLflow]</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    G --&gt; I[Shadow deploy]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>Four main contenders. The decision is less “which is best” than “which assumption set matches your team.”</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Tool</th>
+<th>Mental model</th>
+<th>Strengths</th>
+<th>Pain points</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Airflow</strong></td>
+<td>Operators + DAGs, task-level</td>
+<td>Mature, huge operator ecosystem, battle-tested at scale</td>
+<td>Scheduler-centric, task-level (not data-level), local dev is awkward, dynamic DAGs historically fragile</td>
+</tr>
+<tr class="even">
+<td><strong>Dagster</strong></td>
+<td>Software-defined <em>assets</em></td>
+<td>Data-aware (assets, not just tasks), strong typing, excellent local dev (<code>dagster dev</code>), asset lineage built in</td>
+<td>Younger ecosystem, more concepts to learn upfront</td>
+</tr>
+<tr class="odd">
+<td><strong>Prefect</strong></td>
+<td>Pythonic flows, dynamic by default</td>
+<td>Lowest friction for pure-Python shops, hybrid execution (Prefect Cloud + your infra)</td>
+<td>Less data-asset focused than Dagster, product has had major API breaks (1.x → 2.x → 3.x)</td>
+</tr>
+<tr class="even">
+<td><strong>Kubeflow Pipelines</strong></td>
+<td>Container-per-step on Kubernetes</td>
+<td>Native on K8s, strong for GPU-heavy multi-tenant clusters</td>
+<td>Heavy to operate; local iteration slow; YAML-forward</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Picking.</strong> The honest rule:</p>
 <ul>
-<li>Steps need to run on different machines (GPU, CPU, big-mem).</li>
-<li>You need parallel fan-out (train 100 models in parallel).</li>
-<li>Scheduled recurring runs (nightly, weekly).</li>
-<li>Visual DAG monitoring.</li>
+<li>You already run on Kubernetes and need GPU scheduling across teams → <strong>Kubeflow Pipelines</strong> (or Argo Workflows under it).</li>
+<li>You have a large existing Airflow deployment and ops knows it → <strong>Airflow</strong>. Don’t rewrite.</li>
+<li>You are starting fresh and the pipeline is mostly <em>data assets</em> (tables, features, model files) → <strong>Dagster</strong>. The asset model matches how ML actually reasons.</li>
+<li>You are a small team, pure Python, and want the least ceremony → <strong>Prefect</strong>.</li>
 </ul>
-<p>Then reach for <strong>Airflow</strong> (classic), <strong>Prefect</strong> (modern), <strong>Dagster</strong> (typed), or <strong>Kubeflow</strong> (on Kubernetes).</p>
+<p>Dagster is the default recommendation for new ML pipelines in 2026 for one reason: the unit of work is the <em>asset</em> (a trained model, a feature table), not an opaque task. That mirrors how you think about ML lineage and gives you asset-level observability without extra plumbing.</p>
+<p>A Dagster asset definition for a training step:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># pipeline/assets/training.py</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dagster <span class="im">import</span> asset, AssetIn, Config</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> mlflow</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> TrainConfig(Config):</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    learning_rate: <span class="bu">float</span> <span class="op">=</span> <span class="fl">0.05</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    n_estimators: <span class="bu">int</span> <span class="op">=</span> <span class="dv">500</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    random_seed: <span class="bu">int</span> <span class="op">=</span> <span class="dv">42</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="at">@asset</span>(</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    ins<span class="op">=</span>{<span class="st">"features"</span>: AssetIn(key<span class="op">=</span><span class="st">"features_table"</span>)},</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    compute_kind<span class="op">=</span><span class="st">"python"</span>,</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    group_name<span class="op">=</span><span class="st">"training"</span>,</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> credit_model(context, config: TrainConfig, features: pd.DataFrame) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Train a gradient-boosted credit-default model.</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns the MLflow run ID; the model artifact lives in the registry.</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>    <span class="im">import</span> lightgbm <span class="im">as</span> lgb</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> sklearn.model_selection <span class="im">import</span> train_test_split</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> features.drop(columns<span class="op">=</span>[<span class="st">"default_flag"</span>, <span class="st">"customer_id"</span>])</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> features[<span class="st">"default_flag"</span>]</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>    X_tr, X_val, y_tr, y_val <span class="op">=</span> train_test_split(</span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>        X, y, test_size<span class="op">=</span><span class="fl">0.2</span>, random_state<span class="op">=</span>config.random_seed, stratify<span class="op">=</span>y,</span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> mlflow.start_run() <span class="im">as</span> run:</span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>        mlflow.log_params(config.<span class="bu">dict</span>())</span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>        mlflow.log_param(<span class="st">"feature_count"</span>, X.shape[<span class="dv">1</span>])</span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>        model <span class="op">=</span> lgb.LGBMClassifier(</span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>            learning_rate<span class="op">=</span>config.learning_rate,</span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>            n_estimators<span class="op">=</span>config.n_estimators,</span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>            random_state<span class="op">=</span>config.random_seed,</span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>        ).fit(X_tr, y_tr, eval_set<span class="op">=</span>[(X_val, y_val)])</span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>        mlflow.log_metric(<span class="st">"val_auc"</span>, <span class="bu">float</span>(model.best_score_[<span class="st">"valid_0"</span>][<span class="st">"auc"</span>]))</span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>        mlflow.sklearn.log_model(model, artifact_path<span class="op">=</span><span class="st">"model"</span>)</span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>        context.log.info(<span class="ss">f"Logged run </span><span class="sc">{</span>run<span class="sc">.</span>info<span class="sc">.</span>run_id<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> run.info.run_id</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <code>@asset</code> decoration means Dagster tracks <code>credit_model</code> as a materialised artifact with lineage pointing back to <code>features_table</code>. Re-materialising only runs the upstream it needs to.</p>
 </section>
 <section id="data-versioning" class="level2">
 <h2 class="anchored" data-anchor-id="data-versioning">Data versioning</h2>
-<p>Code versioning is <code>git</code>. Data versioning is <code>git-for-data</code>:</p>
+<p>Git versions text well and binary data badly. A 40 GB Parquet dataset in a git repo is at best wasteful and at worst broken: <code>git clone</code> downloads the full history of blobs, diffs are meaningless, and merges on binary files are hand-to-hand combat.</p>
+<p><strong>Git-LFS is the common wrong answer.</strong> LFS stores large files outside the git object store but still indexes them by git commit. It works for “we have a few hundred megabytes of fixtures.” It falls over on real ML datasets because (a) you cannot branch a dataset without duplicating storage, (b) there is no notion of content-addressed deduplication across branches, and (c) the model that trained on <code>train_v3.parquet</code> points to a git SHA, not to the hash of the parquet it actually read.</p>
+<p>Three tools that solve the real problem:</p>
 <ul>
-<li><strong>DVC</strong> — metadata in git, large files in object storage, hash-based.</li>
-<li><strong>LakeFS</strong> — git-like operations on object stores, “branch” your dataset.</li>
-<li><strong>Pachyderm</strong> — data-centric pipelines, immutable commits.</li>
+<li><strong>DVC</strong> (Data Version Control). Git stores pointers (<code>.dvc</code> files containing content hashes); the actual data lives in S3, GCS, Azure Blob, or any remote. A <code>.dvc</code> pointer is deterministic: same hash → same bytes. Integrates into DAG definition (<code>dvc.yaml</code>) if you want the orchestration cheaply alongside versioning. Best fit: file-centric workflows, image/audio corpora.</li>
+<li><strong>LakeFS.</strong> Git-like semantics (branches, commits, merges, diffs) applied directly to an object store. You <em>branch</em> production data, run experiments on the branch, merge if good. Best fit: lake/warehouse-centric workflows where data engineers already think in terms of named versions of tables.</li>
+<li><strong>Delta Lake / Apache Iceberg / Apache Hudi.</strong> Transactional table formats on object storage with time-travel built in (<code>SELECT * FROM table VERSION AS OF 42</code>). Best fit: analytical warehouses where the table <em>is</em> the versioned unit. Feature-store backends often use Delta or Iceberg underneath.</li>
 </ul>
-<p>A pipeline that re-runs on “yesterday’s data” without pinning the version is a bug.</p>
+<p>Content-hashed (DVC) vs commit-based (LakeFS, Delta) is a real axis. Content-hashed says “identity is defined by bytes”: if two teams produce the same cleaned dataset independently, DVC recognises them as the same artifact. Commit-based says “identity is defined by history”: the same bytes under two commits are two versions. For regulatory scenarios where lineage matters, commit-based wins; for deduplicated storage across experiments, content-hashed wins.</p>
+<p>A minimal <code>dvc.yaml</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">stages</span><span class="kw">:</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">clean</span><span class="kw">:</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">cmd</span><span class="kw">:</span><span class="at"> python src/clean.py --input data/raw.parquet --output data/clean.parquet</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">deps</span><span class="kw">:</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> src/clean.py</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> data/raw.parquet</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">outs</span><span class="kw">:</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> data/clean.parquet</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">features</span><span class="kw">:</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">cmd</span><span class="kw">:</span><span class="at"> python src/features.py --input data/clean.parquet --output data/features.parquet</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">deps</span><span class="kw">:</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> src/features.py</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> data/clean.parquet</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">params</span><span class="kw">:</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> feature_window_days</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> categorical_encoder</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">outs</span><span class="kw">:</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> data/features.parquet</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">train</span><span class="kw">:</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">cmd</span><span class="kw">:</span><span class="at"> python src/train.py --features data/features.parquet</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">deps</span><span class="kw">:</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> src/train.py</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> data/features.parquet</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">params</span><span class="kw">:</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> learning_rate</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> n_estimators</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> random_seed</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">outs</span><span class="kw">:</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> artifacts/model.pkl</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">metrics</span><span class="kw">:</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">artifacts/metrics.json</span><span class="kw">:</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">cache</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>dvc repro</code> runs only the stages whose inputs or params changed. <code>dvc push</code> ships the versioned artifacts to the configured remote. The git commit then references hash + params; six months later <code>dvc checkout &lt;sha&gt;</code> rehydrates the exact training data.</p>
+</section>
+<section id="environment-reproducibility" class="level2">
+<h2 class="anchored" data-anchor-id="environment-reproducibility">Environment reproducibility</h2>
+<p>Three failure modes, in order of frequency.</p>
+<p><strong>Transitive dependencies drift.</strong> <code>requirements.txt</code> with top-level pins only (<code>scikit-learn==1.4.0</code>) is not reproducible: <code>scikit-learn==1.4.0</code> depends on <code>scipy&gt;=1.6</code>, and <code>scipy</code> releases new wheels. Six months later <code>pip install -r requirements.txt</code> resolves to different transitive versions and your model output shifts by 0.3%. Fix: use a resolver that pins everything.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># uv (fast, pip-compatible resolver)</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> pip compile requirements.in <span class="at">-o</span> requirements.lock</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> pip sync requirements.lock          <span class="co"># install exactly the lock, nothing more</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Or Poetry (Lockfile is poetry.lock)</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="ex">poetry</span> lock</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="ex">poetry</span> install <span class="at">--sync</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Or pip-tools (classic)</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="ex">pip-compile</span> requirements.in <span class="at">-o</span> requirements.lock</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="ex">pip-sync</span> requirements.lock</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <code>.in</code> file contains your top-level constraints; the <code>.lock</code> file contains the full resolved graph with hashes. Commit both.</p>
+<p><strong>OS-level binaries drift.</strong> Your lockfile pins Python packages. It does not pin the system’s <code>libgomp</code>, <code>libstdc++</code>, or OpenSSL. Dockerise.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Dockerfile — training image</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.11-slim-bookworm</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Pin OS deps too</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">apt-get</span> update <span class="kw">&amp;&amp;</span> <span class="ex">apt-get</span> install <span class="at">-y</span> <span class="at">--no-install-recommends</span> <span class="dt">\</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>      build-essential=12.9 <span class="dt">\</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>      git=1:2.39.2-1.1 <span class="dt">\</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">&amp;&amp;</span> <span class="fu">rm</span> <span class="at">-rf</span> /var/lib/apt/lists/<span class="pp">*</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /workspace</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Install uv for fast, reproducible installs</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">pip</span> install <span class="at">--no-cache-dir</span> uv==0.4.27</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> requirements.lock .</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">uv</span> pip install <span class="at">--system</span> <span class="at">--no-deps</span> <span class="at">-r</span> requirements.lock</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> src/ src/</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> pipeline/ pipeline/</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="kw">ENV</span> PYTHONHASHSEED=0 <span class="op">\</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    PYTHONDONTWRITEBYTECODE=1 <span class="op">\</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    PYTHONUNBUFFERED=1</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"dagster"</span>, <span class="st">"job"</span>, <span class="st">"execute"</span>, <span class="st">"-j"</span>, <span class="st">"train_credit_model"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Pin the <em>base image</em> by digest once the Dockerfile is stable:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.11-slim-bookworm@sha256:a1c2e3...   <span class="co"># the exact image, not a floating tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>GPU drivers and CUDA.</strong> The matrix that bites hardest. A PyTorch wheel built for CUDA 12.1 (<code>torch==2.3.0+cu121</code>) requires an NVIDIA driver ≥ 530. Your host upgraded to driver 550 last week; your pinned driver was 525. Training now fails with <code>CUDA error: no kernel image is available for execution on the device</code>, or worse, silently falls back to a slower kernel path. For GPU work, use NVIDIA’s container images as the base — they ship a known CUDA + cuDNN + NCCL combination:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> nvidia/cuda:12.1.0-cudnn8-runtime-ubuntu22.04</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># then install Python and your packages on top</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>And run with <code>--gpus all</code> under Docker 19.03+ with the NVIDIA Container Toolkit installed on the host. The host driver still needs to be new enough for the image’s CUDA runtime; NVIDIA’s compatibility matrix is the authoritative reference.</p>
+</section>
+<section id="pipeline-testing-data-contracts-and-smoke-tests" class="level2">
+<h2 class="anchored" data-anchor-id="pipeline-testing-data-contracts-and-smoke-tests">Pipeline testing — data contracts and smoke tests</h2>
+<p>Code tests catch logic errors. Data contracts catch the failure mode that actually bites ML: schema drift, null-rate spikes, and distributional shifts upstream that silently poison training.</p>
+<p>Two shapes of test, both cheap, both run before each training job.</p>
+<p><strong>Schema and value validation.</strong> Great Expectations or Pydantic for row-level schema; Pandera for DataFrame-level constraints. The minimum is: declared columns present, dtypes match, null fraction below a threshold, categorical values within a known set, numeric ranges plausible.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># tests/contracts.py</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandera <span class="im">as</span> pa</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pandera.typing <span class="im">import</span> Series</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> CustomerFeatures(pa.DataFrameModel):</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    customer_id: Series[<span class="bu">str</span>] <span class="op">=</span> pa.Field(unique<span class="op">=</span><span class="va">True</span>, str_matches<span class="op">=</span><span class="vs">r"</span><span class="dv">^</span><span class="vs">CUST-</span><span class="dv">\d</span><span class="op">{8}</span><span class="dv">$</span><span class="vs">"</span>)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    age: Series[<span class="bu">int</span>] <span class="op">=</span> pa.Field(ge<span class="op">=</span><span class="dv">18</span>, le<span class="op">=</span><span class="dv">100</span>, nullable<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    tenure_months: Series[<span class="bu">int</span>] <span class="op">=</span> pa.Field(ge<span class="op">=</span><span class="dv">0</span>, le<span class="op">=</span><span class="dv">600</span>)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    credit_score: Series[<span class="bu">int</span>] <span class="op">=</span> pa.Field(ge<span class="op">=</span><span class="dv">300</span>, le<span class="op">=</span><span class="dv">850</span>, nullable<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    income_bracket: Series[<span class="bu">str</span>] <span class="op">=</span> pa.Field(isin<span class="op">=</span>[<span class="st">"low"</span>, <span class="st">"mid"</span>, <span class="st">"high"</span>, <span class="st">"top"</span>])</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    default_flag: Series[<span class="bu">int</span>] <span class="op">=</span> pa.Field(isin<span class="op">=</span>[<span class="dv">0</span>, <span class="dv">1</span>])</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">class</span> Config:</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>        strict <span class="op">=</span> <span class="va">True</span>       <span class="co"># reject unexpected columns</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>        <span class="bu">coerce</span> <span class="op">=</span> <span class="va">False</span>      <span class="co"># fail loudly on dtype mismatch rather than coercing</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Call <code>CustomerFeatures.validate(df)</code> as the first step of your <code>features</code> asset. A schema violation now fails <em>before</em> GPU time is burned.</p>
+<p><strong>Smoke test on a small-fraction dataset.</strong> A canary run of the full pipeline on 1% of the data, ten minutes, run on every pull request. Not for model quality — for pipeline correctness. It catches: a column rename upstream, a type coercion bug, an out-of-memory feature transform, a model-save path that silently overwrites.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># tests/test_pipeline_smoke.py</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pytest</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dagster <span class="im">import</span> materialize</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pipeline.assets <span class="im">import</span> credit_model, features_table, raw_data</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="at">@pytest.mark.smoke</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_pipeline_end_to_end_on_sample(tmp_path, monkeypatch):</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Run the full DAG on a 1% sample; assert each asset materialises."""</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    monkeypatch.setenv(<span class="st">"DATA_SAMPLE_FRACTION"</span>, <span class="st">"0.01"</span>)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    monkeypatch.setenv(<span class="st">"MLFLOW_TRACKING_URI"</span>, <span class="ss">f"file://</span><span class="sc">{</span>tmp_path<span class="sc">}</span><span class="ss">/mlruns"</span>)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> materialize(</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>        assets<span class="op">=</span>[raw_data, features_table, credit_model],</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>        run_config<span class="op">=</span>{<span class="st">"ops"</span>: {<span class="st">"credit_model"</span>: {<span class="st">"config"</span>: {<span class="st">"n_estimators"</span>: <span class="dv">20</span>}}}},</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> result.success</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> result.output_for_node(<span class="st">"credit_model"</span>) <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Breck et al.&nbsp;2017’s <em>ML Test Score</em> paper enumerates 28 tests across model, data, infra, and monitoring axes. Not all are worth the ceremony on day one, but data-contract tests and a smoke run are the two that pay back fastest.</p>
+</section>
+<section id="failure-modes-and-diagnostics" class="level2">
+<h2 class="anchored" data-anchor-id="failure-modes-and-diagnostics">Failure modes and diagnostics</h2>
+<p>What breaks in production reproducibility, and how you’d see it:</p>
+<ul>
+<li><strong>Non-deterministic training despite a fixed seed.</strong> You set <code>random_state</code> on the model but forgot <code>numpy.random.seed</code>, <code>torch.manual_seed</code>, <code>torch.cuda.manual_seed_all</code>, <code>PYTHONHASHSEED</code>, and <code>torch.use_deterministic_algorithms(True)</code>. Diagnostic: two back-to-back runs on the same data give different loss curves. Fix: a <code>seed_everything(seed)</code> function called at the top of every entrypoint.</li>
+<li><strong>cuDNN non-determinism.</strong> Even with all seeds set, some cuDNN convolution algorithms are non-deterministic for speed. Set <code>torch.backends.cudnn.deterministic = True</code> and <code>torch.backends.cudnn.benchmark = False</code>. Expect a 10–30% slowdown; it is the price of bit-identical reruns.</li>
+<li><strong>Data drift between training and backfill.</strong> You retrain on “last 90 days” and the window silently shifted. Diagnostic: feature distribution histograms diverge between the registered model’s metadata and the current retrain. Fix: record the exact date range as a dataset parameter in DVC/MLflow, not as “now minus 90 days” computed at runtime.</li>
+<li><strong><code>pip install</code> succeeds locally, fails in CI.</strong> Your local cache has a wheel that PyPI no longer ships (yanked release, or you installed from a local build). Diagnostic: <code>pip install --no-cache-dir -r requirements.lock</code> in a fresh venv. Fix: always test the lockfile install clean.</li>
+<li><strong>Model file loads but predicts garbage.</strong> You trained with <code>scikit-learn==1.3</code>, load with <code>1.5</code>; the pickle format changed subtly, no error, wrong predictions. Diagnostic: a canary prediction on a known input diverges from a stored reference. Fix: version-check at load time and refuse to load if the training environment’s <code>scikit-learn</code>/<code>torch</code>/<code>xgboost</code> version differs from the current one.</li>
+<li><strong>DVC remote out of sync.</strong> <code>dvc pull</code> succeeds but delivers an older cache. Diagnostic: the content hash in <code>.dvc</code> doesn’t match the file size you expect. Fix: <code>dvc gc</code> to clear stale caches, confirm remote config points to the right bucket, check IAM for a silent 403.</li>
+</ul>
+</section>
+<section id="end-to-end-dagster-dvc-mlflow" class="level2">
+<h2 class="anchored" data-anchor-id="end-to-end-dagster-dvc-mlflow">End-to-end: Dagster + DVC + MLflow</h2>
+<p>The three-tool pattern that covers the most ground for the least glue.</p>
+<div class="cell" data-layout-align="default">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>flowchart TB</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    subgraph Git</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>        code[Code + dvc.yaml + Dockerfile]</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    subgraph DVC</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>        raw[(raw.parquet)]</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>        clean[(clean.parquet)]</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>        features[(features.parquet)]</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    subgraph Dagster</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>        A1[raw_data asset] --&gt; A2[clean_data asset]</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>        A2 --&gt; A3[features_table asset]</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>        A3 --&gt; A4[credit_model asset]</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>    subgraph MLflow</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>        R[Run: params + metrics + artifact]</span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>        M[Model Registry]</span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>    code --&gt; A1</span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>    raw -.-&gt; A1</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a>    A1 -.-&gt; clean</span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>    A2 -.-&gt; features</span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>    A4 --&gt; R</span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>    R --&gt; M</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<ul>
+<li><strong>Git</strong> holds code, <code>dvc.yaml</code>, and the environment definition (<code>requirements.lock</code>, <code>Dockerfile</code>).</li>
+<li><strong>DVC</strong> holds dataset versions, content-hashed to S3/GCS.</li>
+<li><strong>Dagster</strong> orchestrates the asset DAG and surfaces lineage.</li>
+<li><strong>MLflow</strong> tracks the training run (parameters, metrics) and registers the resulting model.</li>
+</ul>
+<p>Each layer has one job. Dagster calls <code>dvc pull</code> as part of the ingest asset; the training asset logs to MLflow and returns the run ID; a downstream <code>register_model</code> asset promotes the run’s model to the registry if evaluation passes a quality gate. Six months later you have: a git SHA (code), a <code>.dvc</code> hash (data), a container digest (environment), and an MLflow run ID (artifact). Those four coordinates re-identify the model exactly.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li><strong>Sculley, D. et al.</strong> “Hidden Technical Debt in Machine Learning Systems.” <em>NeurIPS 2015</em>. <a href="https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html" class="uri">https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html</a>. The paper that named the problem; still the single most-cited reference in MLOps because every failure mode in this lecture is an instance of what it predicted.</li>
+<li><strong>Breck, Eric et al.</strong> “The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction.” <em>IEEE BigData 2017</em>. <a href="https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/" class="uri">https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/</a>. The 28-test rubric covering model, data, infrastructure, and monitoring tests.</li>
+<li><strong>Huyen, Chip.</strong> <em>Designing Machine Learning Systems</em>. O’Reilly, 2022. Chapters 5–6 on training data and feature engineering, Chapter 10 on infrastructure and tooling.</li>
+<li><strong>Kleppmann, Martin.</strong> <em>Designing Data-Intensive Applications</em>. O’Reilly, 2017. Not ML-specific, but the batch-processing and data-lineage chapters (10, 11) are the foundation every orchestrator inherits from.</li>
+<li><strong>Dagster docs.</strong> <a href="https://docs.dagster.io/" class="uri">https://docs.dagster.io/</a>. The asset-centric mental model is explained best in the “Software-defined assets” section.</li>
+<li><strong>Airflow docs.</strong> <a href="https://airflow.apache.org/docs/" class="uri">https://airflow.apache.org/docs/</a>. The canonical operator reference.</li>
+<li><strong>Prefect docs.</strong> <a href="https://docs.prefect.io/" class="uri">https://docs.prefect.io/</a>.</li>
+<li><strong>DVC docs.</strong> <a href="https://dvc.org/doc" class="uri">https://dvc.org/doc</a>. Start with “Get Started” and the <code>dvc.yaml</code> pipeline tutorial.</li>
+<li><strong>LakeFS docs.</strong> <a href="https://docs.lakefs.io/" class="uri">https://docs.lakefs.io/</a>.</li>
+<li><strong>MLflow docs.</strong> <a href="https://mlflow.org/docs/latest/index.html" class="uri">https://mlflow.org/docs/latest/index.html</a>.</li>
+</ul>
 </section>
 <section id="next" class="level2">
 <h2 class="anchored" data-anchor-id="next">Next</h2>
-<p>→ <a href="../lectures/04-deployment.html">Lecture 4 · Deployment</a></p>
+<p>→ <a href="../lectures/04-deployment.html">Lecture 4 · Deployment</a> — from a registered MLflow artifact to a running endpoint, with the trade-offs between batch, real-time, FastAPI, Ray Serve, Triton, and BentoML named.</p>
 
 
 <!-- -->
@@ -1190,76 +1488,358 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "3 · Reproducible pipelines"</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Configs, DAGs, and artifacts you can actually re-run"</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">### Status</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>Draft outline — full content to follow.</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="fu">## The pattern</span></span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>A training pipeline is a **DAG of steps** (ingest → clean → feature → train → evaluate → package), each step:</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>consuming named inputs,</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>producing named outputs,</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>re-running only when its inputs or code change.</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>Three conventions make it reproducible:</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Config-driven**: every parameter lives in a YAML/TOML file, never hard-coded.</span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Deterministic**: fixed random seeds, pinned environments, hashed data.</span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Idempotent**: running the pipeline twice on the same inputs produces identical outputs.</span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="fu">## Minimum-viable tool: a Makefile + Python scripts</span></span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="in">```makefile</span></span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a><span class="in"># Makefile</span></span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="in">data/clean.parquet: data/raw.parquet src/clean.py config.yaml</span></span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="in">    python src/clean.py --config config.yaml</span></span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a><span class="in">features/features.parquet: data/clean.parquet src/features.py config.yaml</span></span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a><span class="in">    python src/features.py --config config.yaml</span></span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a><span class="in">model.pkl: features/features.parquet src/train.py config.yaml</span></span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a><span class="in">    python src/train.py --config config.yaml</span></span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="in">eval.json: model.pkl features/features.parquet src/evaluate.py</span></span>
-<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="in">    python src/evaluate.py</span></span>
-<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a><span class="in">.PHONY: all clean</span></span>
-<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a><span class="in">all: eval.json</span></span>
-<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a><span class="in">clean:</span></span>
-<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="in">    rm -rf data/clean.parquet features/ model.pkl eval.json</span></span>
-<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a><span class="in">`make all`</span> re-runs only what's out of date. That's 80% of what Airflow gives you.</span>
-<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a><span class="fu">## When Make is not enough</span></span>
-<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Steps need to run on different machines (GPU, CPU, big-mem).</span>
-<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>You need parallel fan-out (train 100 models in parallel).</span>
-<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Scheduled recurring runs (nightly, weekly).</span>
-<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Visual DAG monitoring.</span>
-<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a>Then reach for **Airflow** (classic), **Prefect** (modern), **Dagster** (typed), or **Kubeflow** (on Kubernetes).</span>
-<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a><span class="fu">## Data versioning</span></span>
-<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a>Code versioning is <span class="in">`git`</span>. Data versioning is <span class="in">`git-for-data`</span>:</span>
-<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**DVC** — metadata in git, large files in object storage, hash-based.</span>
-<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**LakeFS** — git-like operations on object stores, "branch" your dataset.</span>
-<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Pachyderm** — data-centric pipelines, immutable commits.</span>
-<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a>A pipeline that re-runs on "yesterday's data" without pinning the version is a bug.</span>
-<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
-<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a>→ <span class="co">[</span><span class="ot">Lecture 4 · Deployment</span><span class="co">](04-deployment.qmd)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "3 · Reproducible pipelines"</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Same code + same data + same environment → same model"</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="an">description:</span><span class="co"> "Orchestration, data versioning, environment pinning, and pipeline testing — the four axes along which ML pipelines go irreproducible, and the tooling that pins each one down."</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="fu">## What you'll get from this lecture</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>By the end of this page you'll be able to:</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>State the three axes along which an ML pipeline can become irreproducible, and which tool pins each one.</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Pick between Airflow, Dagster, Prefect, and Kubeflow Pipelines given team constraints — not "best tool in the abstract" but *best under what*.</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Version datasets with DVC or LakeFS and explain why <span class="in">`git-lfs`</span> alone is insufficient.</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Pin a Python environment that still builds twelve months later, GPU drivers included.</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Write data-contract tests that fail *before* a training run wastes four GPU-hours on silently corrupted features.</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a><span class="fu">## What reproducibility means for ML</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>Classical software reproducibility: same source → same binary. ML pipelines have **three** moving pieces, and each one has its own failure mode:</span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Code.** Same model class, same training loop. Pinned via git SHA — the well-solved axis.</span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Data.** The input rows, the labels, the schema, the upstream transformations. Pinned via content-hashed dataset versioning (DVC, LakeFS, Delta Lake).</span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Environment.** The Python version, every direct and transitive dependency, the CUDA runtime, the NVIDIA driver, the OS libc. Pinned via lockfiles plus container images.</span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a>Miss any one of these and "re-run last month's training" becomes an archaeology expedition. Sculley et al. 2015 called the accumulated consequence of these gaps *technical debt*; it compounds faster in ML than in classical systems because the three axes interact (a driver update changes a kernel choice changes a determinism guarantee changes a training curve).</span>
+<span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-27"><a href="#cb11-27" aria-hidden="true" tabindex="-1"></a>**The test that matters.** Six months after a model shipped to production, delete everything but your git repo and your artifact registry. Can you rebuild the exact same model file, byte-identical or within documented numerical tolerance? If no, you have a reproducibility gap — and it is almost always on axis 2 or axis 3.</span>
+<span id="cb11-28"><a href="#cb11-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-29"><a href="#cb11-29" aria-hidden="true" tabindex="-1"></a><span class="fu">## Orchestration — picking a DAG runner</span></span>
+<span id="cb11-30"><a href="#cb11-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-31"><a href="#cb11-31" aria-hidden="true" tabindex="-1"></a>A training pipeline is a DAG of steps: ingest → validate → clean → feature → train → evaluate → register. Each step consumes named inputs and produces named outputs; the orchestrator decides what to re-run when, parallelises what can fan out, and surfaces failures.</span>
+<span id="cb11-32"><a href="#cb11-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-35"><a href="#cb11-35" aria-hidden="true" tabindex="-1"></a><span class="in">```{mermaid}</span></span>
+<span id="cb11-36"><a href="#cb11-36" aria-hidden="true" tabindex="-1"></a>flowchart LR</span>
+<span id="cb11-37"><a href="#cb11-37" aria-hidden="true" tabindex="-1"></a>    A[Ingest raw] --&gt; B[Validate schema]</span>
+<span id="cb11-38"><a href="#cb11-38" aria-hidden="true" tabindex="-1"></a>    B --&gt; C[Clean + impute]</span>
+<span id="cb11-39"><a href="#cb11-39" aria-hidden="true" tabindex="-1"></a>    C --&gt; D[Feature engineer]</span>
+<span id="cb11-40"><a href="#cb11-40" aria-hidden="true" tabindex="-1"></a>    D --&gt; E[Train]</span>
+<span id="cb11-41"><a href="#cb11-41" aria-hidden="true" tabindex="-1"></a>    D --&gt; F[Eval set <span class="fu">split</span>]</span>
+<span id="cb11-42"><a href="#cb11-42" aria-hidden="true" tabindex="-1"></a>    E --&gt; G[Evaluate]</span>
+<span id="cb11-43"><a href="#cb11-43" aria-hidden="true" tabindex="-1"></a>    F --&gt; G</span>
+<span id="cb11-44"><a href="#cb11-44" aria-hidden="true" tabindex="-1"></a>    G --&gt; H[Register to MLflow]</span>
+<span id="cb11-45"><a href="#cb11-45" aria-hidden="true" tabindex="-1"></a>    G --&gt; I[Shadow deploy]</span>
+<span id="cb11-46"><a href="#cb11-46" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb11-47"><a href="#cb11-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-48"><a href="#cb11-48" aria-hidden="true" tabindex="-1"></a>Four main contenders. The decision is less "which is best" than "which assumption set matches your team."</span>
+<span id="cb11-49"><a href="#cb11-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-50"><a href="#cb11-50" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Tool <span class="pp">|</span> Mental model <span class="pp">|</span> Strengths <span class="pp">|</span> Pain points <span class="pp">|</span></span>
+<span id="cb11-51"><a href="#cb11-51" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|---|</span></span>
+<span id="cb11-52"><a href="#cb11-52" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Airflow** <span class="pp">|</span> Operators + DAGs, task-level <span class="pp">|</span> Mature, huge operator ecosystem, battle-tested at scale <span class="pp">|</span> Scheduler-centric, task-level (not data-level), local dev is awkward, dynamic DAGs historically fragile <span class="pp">|</span></span>
+<span id="cb11-53"><a href="#cb11-53" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Dagster** <span class="pp">|</span> Software-defined *assets* <span class="pp">|</span> Data-aware (assets, not just tasks), strong typing, excellent local dev (<span class="in">`dagster dev`</span>), asset lineage built in <span class="pp">|</span> Younger ecosystem, more concepts to learn upfront <span class="pp">|</span></span>
+<span id="cb11-54"><a href="#cb11-54" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Prefect** <span class="pp">|</span> Pythonic flows, dynamic by default <span class="pp">|</span> Lowest friction for pure-Python shops, hybrid execution (Prefect Cloud + your infra) <span class="pp">|</span> Less data-asset focused than Dagster, product has had major API breaks (1.x → 2.x → 3.x) <span class="pp">|</span></span>
+<span id="cb11-55"><a href="#cb11-55" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Kubeflow Pipelines** <span class="pp">|</span> Container-per-step on Kubernetes <span class="pp">|</span> Native on K8s, strong for GPU-heavy multi-tenant clusters <span class="pp">|</span> Heavy to operate; local iteration slow; YAML-forward <span class="pp">|</span></span>
+<span id="cb11-56"><a href="#cb11-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-57"><a href="#cb11-57" aria-hidden="true" tabindex="-1"></a>**Picking.** The honest rule:</span>
+<span id="cb11-58"><a href="#cb11-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-59"><a href="#cb11-59" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>You already run on Kubernetes and need GPU scheduling across teams → **Kubeflow Pipelines** (or Argo Workflows under it).</span>
+<span id="cb11-60"><a href="#cb11-60" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>You have a large existing Airflow deployment and ops knows it → **Airflow**. Don't rewrite.</span>
+<span id="cb11-61"><a href="#cb11-61" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>You are starting fresh and the pipeline is mostly *data assets* (tables, features, model files) → **Dagster**. The asset model matches how ML actually reasons.</span>
+<span id="cb11-62"><a href="#cb11-62" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>You are a small team, pure Python, and want the least ceremony → **Prefect**.</span>
+<span id="cb11-63"><a href="#cb11-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-64"><a href="#cb11-64" aria-hidden="true" tabindex="-1"></a>Dagster is the default recommendation for new ML pipelines in 2026 for one reason: the unit of work is the *asset* (a trained model, a feature table), not an opaque task. That mirrors how you think about ML lineage and gives you asset-level observability without extra plumbing.</span>
+<span id="cb11-65"><a href="#cb11-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-66"><a href="#cb11-66" aria-hidden="true" tabindex="-1"></a>A Dagster asset definition for a training step:</span>
+<span id="cb11-67"><a href="#cb11-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-68"><a href="#cb11-68" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb11-69"><a href="#cb11-69" aria-hidden="true" tabindex="-1"></a><span class="co"># pipeline/assets/training.py</span></span>
+<span id="cb11-70"><a href="#cb11-70" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dagster <span class="im">import</span> asset, AssetIn, Config</span>
+<span id="cb11-71"><a href="#cb11-71" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> mlflow</span>
+<span id="cb11-72"><a href="#cb11-72" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb11-73"><a href="#cb11-73" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb11-74"><a href="#cb11-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-75"><a href="#cb11-75" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> TrainConfig(Config):</span>
+<span id="cb11-76"><a href="#cb11-76" aria-hidden="true" tabindex="-1"></a>    learning_rate: <span class="bu">float</span> <span class="op">=</span> <span class="fl">0.05</span></span>
+<span id="cb11-77"><a href="#cb11-77" aria-hidden="true" tabindex="-1"></a>    n_estimators: <span class="bu">int</span> <span class="op">=</span> <span class="dv">500</span></span>
+<span id="cb11-78"><a href="#cb11-78" aria-hidden="true" tabindex="-1"></a>    random_seed: <span class="bu">int</span> <span class="op">=</span> <span class="dv">42</span></span>
+<span id="cb11-79"><a href="#cb11-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-80"><a href="#cb11-80" aria-hidden="true" tabindex="-1"></a><span class="at">@asset</span>(</span>
+<span id="cb11-81"><a href="#cb11-81" aria-hidden="true" tabindex="-1"></a>    ins<span class="op">=</span>{<span class="st">"features"</span>: AssetIn(key<span class="op">=</span><span class="st">"features_table"</span>)},</span>
+<span id="cb11-82"><a href="#cb11-82" aria-hidden="true" tabindex="-1"></a>    compute_kind<span class="op">=</span><span class="st">"python"</span>,</span>
+<span id="cb11-83"><a href="#cb11-83" aria-hidden="true" tabindex="-1"></a>    group_name<span class="op">=</span><span class="st">"training"</span>,</span>
+<span id="cb11-84"><a href="#cb11-84" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb11-85"><a href="#cb11-85" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> credit_model(context, config: TrainConfig, features: pd.DataFrame) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb11-86"><a href="#cb11-86" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Train a gradient-boosted credit-default model.</span></span>
+<span id="cb11-87"><a href="#cb11-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-88"><a href="#cb11-88" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns the MLflow run ID; the model artifact lives in the registry.</span></span>
+<span id="cb11-89"><a href="#cb11-89" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb11-90"><a href="#cb11-90" aria-hidden="true" tabindex="-1"></a>    <span class="im">import</span> lightgbm <span class="im">as</span> lgb</span>
+<span id="cb11-91"><a href="#cb11-91" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> sklearn.model_selection <span class="im">import</span> train_test_split</span>
+<span id="cb11-92"><a href="#cb11-92" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-93"><a href="#cb11-93" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> features.drop(columns<span class="op">=</span>[<span class="st">"default_flag"</span>, <span class="st">"customer_id"</span>])</span>
+<span id="cb11-94"><a href="#cb11-94" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> features[<span class="st">"default_flag"</span>]</span>
+<span id="cb11-95"><a href="#cb11-95" aria-hidden="true" tabindex="-1"></a>    X_tr, X_val, y_tr, y_val <span class="op">=</span> train_test_split(</span>
+<span id="cb11-96"><a href="#cb11-96" aria-hidden="true" tabindex="-1"></a>        X, y, test_size<span class="op">=</span><span class="fl">0.2</span>, random_state<span class="op">=</span>config.random_seed, stratify<span class="op">=</span>y,</span>
+<span id="cb11-97"><a href="#cb11-97" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb11-98"><a href="#cb11-98" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-99"><a href="#cb11-99" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> mlflow.start_run() <span class="im">as</span> run:</span>
+<span id="cb11-100"><a href="#cb11-100" aria-hidden="true" tabindex="-1"></a>        mlflow.log_params(config.<span class="bu">dict</span>())</span>
+<span id="cb11-101"><a href="#cb11-101" aria-hidden="true" tabindex="-1"></a>        mlflow.log_param(<span class="st">"feature_count"</span>, X.shape[<span class="dv">1</span>])</span>
+<span id="cb11-102"><a href="#cb11-102" aria-hidden="true" tabindex="-1"></a>        model <span class="op">=</span> lgb.LGBMClassifier(</span>
+<span id="cb11-103"><a href="#cb11-103" aria-hidden="true" tabindex="-1"></a>            learning_rate<span class="op">=</span>config.learning_rate,</span>
+<span id="cb11-104"><a href="#cb11-104" aria-hidden="true" tabindex="-1"></a>            n_estimators<span class="op">=</span>config.n_estimators,</span>
+<span id="cb11-105"><a href="#cb11-105" aria-hidden="true" tabindex="-1"></a>            random_state<span class="op">=</span>config.random_seed,</span>
+<span id="cb11-106"><a href="#cb11-106" aria-hidden="true" tabindex="-1"></a>        ).fit(X_tr, y_tr, eval_set<span class="op">=</span>[(X_val, y_val)])</span>
+<span id="cb11-107"><a href="#cb11-107" aria-hidden="true" tabindex="-1"></a>        mlflow.log_metric(<span class="st">"val_auc"</span>, <span class="bu">float</span>(model.best_score_[<span class="st">"valid_0"</span>][<span class="st">"auc"</span>]))</span>
+<span id="cb11-108"><a href="#cb11-108" aria-hidden="true" tabindex="-1"></a>        mlflow.sklearn.log_model(model, artifact_path<span class="op">=</span><span class="st">"model"</span>)</span>
+<span id="cb11-109"><a href="#cb11-109" aria-hidden="true" tabindex="-1"></a>        context.log.info(<span class="ss">f"Logged run </span><span class="sc">{</span>run<span class="sc">.</span>info<span class="sc">.</span>run_id<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb11-110"><a href="#cb11-110" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> run.info.run_id</span>
+<span id="cb11-111"><a href="#cb11-111" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb11-112"><a href="#cb11-112" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-113"><a href="#cb11-113" aria-hidden="true" tabindex="-1"></a>The <span class="in">`@asset`</span> decoration means Dagster tracks <span class="in">`credit_model`</span> as a materialised artifact with lineage pointing back to <span class="in">`features_table`</span>. Re-materialising only runs the upstream it needs to.</span>
+<span id="cb11-114"><a href="#cb11-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-115"><a href="#cb11-115" aria-hidden="true" tabindex="-1"></a><span class="fu">## Data versioning</span></span>
+<span id="cb11-116"><a href="#cb11-116" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-117"><a href="#cb11-117" aria-hidden="true" tabindex="-1"></a>Git versions text well and binary data badly. A 40 GB Parquet dataset in a git repo is at best wasteful and at worst broken: <span class="in">`git clone`</span> downloads the full history of blobs, diffs are meaningless, and merges on binary files are hand-to-hand combat.</span>
+<span id="cb11-118"><a href="#cb11-118" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-119"><a href="#cb11-119" aria-hidden="true" tabindex="-1"></a>**Git-LFS is the common wrong answer.** LFS stores large files outside the git object store but still indexes them by git commit. It works for "we have a few hundred megabytes of fixtures." It falls over on real ML datasets because (a) you cannot branch a dataset without duplicating storage, (b) there is no notion of content-addressed deduplication across branches, and (c) the model that trained on <span class="in">`train_v3.parquet`</span> points to a git SHA, not to the hash of the parquet it actually read.</span>
+<span id="cb11-120"><a href="#cb11-120" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-121"><a href="#cb11-121" aria-hidden="true" tabindex="-1"></a>Three tools that solve the real problem:</span>
+<span id="cb11-122"><a href="#cb11-122" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-123"><a href="#cb11-123" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**DVC** (Data Version Control). Git stores pointers (<span class="in">`.dvc`</span> files containing content hashes); the actual data lives in S3, GCS, Azure Blob, or any remote. A <span class="in">`.dvc`</span> pointer is deterministic: same hash → same bytes. Integrates into DAG definition (<span class="in">`dvc.yaml`</span>) if you want the orchestration cheaply alongside versioning. Best fit: file-centric workflows, image/audio corpora.</span>
+<span id="cb11-124"><a href="#cb11-124" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**LakeFS.** Git-like semantics (branches, commits, merges, diffs) applied directly to an object store. You *branch* production data, run experiments on the branch, merge if good. Best fit: lake/warehouse-centric workflows where data engineers already think in terms of named versions of tables.</span>
+<span id="cb11-125"><a href="#cb11-125" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Delta Lake / Apache Iceberg / Apache Hudi.** Transactional table formats on object storage with time-travel built in (<span class="in">`SELECT * FROM table VERSION AS OF 42`</span>). Best fit: analytical warehouses where the table *is* the versioned unit. Feature-store backends often use Delta or Iceberg underneath.</span>
+<span id="cb11-126"><a href="#cb11-126" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-127"><a href="#cb11-127" aria-hidden="true" tabindex="-1"></a>Content-hashed (DVC) vs commit-based (LakeFS, Delta) is a real axis. Content-hashed says "identity is defined by bytes": if two teams produce the same cleaned dataset independently, DVC recognises them as the same artifact. Commit-based says "identity is defined by history": the same bytes under two commits are two versions. For regulatory scenarios where lineage matters, commit-based wins; for deduplicated storage across experiments, content-hashed wins.</span>
+<span id="cb11-128"><a href="#cb11-128" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-129"><a href="#cb11-129" aria-hidden="true" tabindex="-1"></a>A minimal <span class="in">`dvc.yaml`</span>:</span>
+<span id="cb11-130"><a href="#cb11-130" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-131"><a href="#cb11-131" aria-hidden="true" tabindex="-1"></a><span class="in">```yaml</span></span>
+<span id="cb11-132"><a href="#cb11-132" aria-hidden="true" tabindex="-1"></a><span class="fu">stages</span><span class="kw">:</span></span>
+<span id="cb11-133"><a href="#cb11-133" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">clean</span><span class="kw">:</span></span>
+<span id="cb11-134"><a href="#cb11-134" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">cmd</span><span class="kw">:</span><span class="at"> python src/clean.py --input data/raw.parquet --output data/clean.parquet</span></span>
+<span id="cb11-135"><a href="#cb11-135" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">deps</span><span class="kw">:</span></span>
+<span id="cb11-136"><a href="#cb11-136" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>src/clean.py</span>
+<span id="cb11-137"><a href="#cb11-137" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>data/raw.parquet</span>
+<span id="cb11-138"><a href="#cb11-138" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">outs</span><span class="kw">:</span></span>
+<span id="cb11-139"><a href="#cb11-139" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>data/clean.parquet</span>
+<span id="cb11-140"><a href="#cb11-140" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-141"><a href="#cb11-141" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">features</span><span class="kw">:</span></span>
+<span id="cb11-142"><a href="#cb11-142" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">cmd</span><span class="kw">:</span><span class="at"> python src/features.py --input data/clean.parquet --output data/features.parquet</span></span>
+<span id="cb11-143"><a href="#cb11-143" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">deps</span><span class="kw">:</span></span>
+<span id="cb11-144"><a href="#cb11-144" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>src/features.py</span>
+<span id="cb11-145"><a href="#cb11-145" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>data/clean.parquet</span>
+<span id="cb11-146"><a href="#cb11-146" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">params</span><span class="kw">:</span></span>
+<span id="cb11-147"><a href="#cb11-147" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>feature_window_days</span>
+<span id="cb11-148"><a href="#cb11-148" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>categorical_encoder</span>
+<span id="cb11-149"><a href="#cb11-149" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">outs</span><span class="kw">:</span></span>
+<span id="cb11-150"><a href="#cb11-150" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>data/features.parquet</span>
+<span id="cb11-151"><a href="#cb11-151" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-152"><a href="#cb11-152" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">train</span><span class="kw">:</span></span>
+<span id="cb11-153"><a href="#cb11-153" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">cmd</span><span class="kw">:</span><span class="at"> python src/train.py --features data/features.parquet</span></span>
+<span id="cb11-154"><a href="#cb11-154" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">deps</span><span class="kw">:</span></span>
+<span id="cb11-155"><a href="#cb11-155" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>src/train.py</span>
+<span id="cb11-156"><a href="#cb11-156" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>data/features.parquet</span>
+<span id="cb11-157"><a href="#cb11-157" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">params</span><span class="kw">:</span></span>
+<span id="cb11-158"><a href="#cb11-158" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>learning_rate</span>
+<span id="cb11-159"><a href="#cb11-159" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>n_estimators</span>
+<span id="cb11-160"><a href="#cb11-160" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>random_seed</span>
+<span id="cb11-161"><a href="#cb11-161" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">outs</span><span class="kw">:</span></span>
+<span id="cb11-162"><a href="#cb11-162" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span>artifacts/model.pkl</span>
+<span id="cb11-163"><a href="#cb11-163" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">metrics</span><span class="kw">:</span></span>
+<span id="cb11-164"><a href="#cb11-164" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">artifacts/metrics.json</span><span class="kw">:</span></span>
+<span id="cb11-165"><a href="#cb11-165" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">cache</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
+<span id="cb11-166"><a href="#cb11-166" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb11-167"><a href="#cb11-167" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-168"><a href="#cb11-168" aria-hidden="true" tabindex="-1"></a><span class="in">`dvc repro`</span> runs only the stages whose inputs or params changed. <span class="in">`dvc push`</span> ships the versioned artifacts to the configured remote. The git commit then references hash + params; six months later <span class="in">`dvc checkout &lt;sha&gt;`</span> rehydrates the exact training data.</span>
+<span id="cb11-169"><a href="#cb11-169" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-170"><a href="#cb11-170" aria-hidden="true" tabindex="-1"></a><span class="fu">## Environment reproducibility</span></span>
+<span id="cb11-171"><a href="#cb11-171" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-172"><a href="#cb11-172" aria-hidden="true" tabindex="-1"></a>Three failure modes, in order of frequency.</span>
+<span id="cb11-173"><a href="#cb11-173" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-174"><a href="#cb11-174" aria-hidden="true" tabindex="-1"></a>**Transitive dependencies drift.** <span class="in">`requirements.txt`</span> with top-level pins only (<span class="in">`scikit-learn==1.4.0`</span>) is not reproducible: <span class="in">`scikit-learn==1.4.0`</span> depends on <span class="in">`scipy&gt;=1.6`</span>, and <span class="in">`scipy`</span> releases new wheels. Six months later <span class="in">`pip install -r requirements.txt`</span> resolves to different transitive versions and your model output shifts by 0.3%. Fix: use a resolver that pins everything.</span>
+<span id="cb11-175"><a href="#cb11-175" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-176"><a href="#cb11-176" aria-hidden="true" tabindex="-1"></a><span class="in">```bash</span></span>
+<span id="cb11-177"><a href="#cb11-177" aria-hidden="true" tabindex="-1"></a><span class="co"># uv (fast, pip-compatible resolver)</span></span>
+<span id="cb11-178"><a href="#cb11-178" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> pip compile requirements.in <span class="at">-o</span> requirements.lock</span>
+<span id="cb11-179"><a href="#cb11-179" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> pip sync requirements.lock          <span class="co"># install exactly the lock, nothing more</span></span>
+<span id="cb11-180"><a href="#cb11-180" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-181"><a href="#cb11-181" aria-hidden="true" tabindex="-1"></a><span class="co"># Or Poetry (Lockfile is poetry.lock)</span></span>
+<span id="cb11-182"><a href="#cb11-182" aria-hidden="true" tabindex="-1"></a><span class="ex">poetry</span> lock</span>
+<span id="cb11-183"><a href="#cb11-183" aria-hidden="true" tabindex="-1"></a><span class="ex">poetry</span> install <span class="at">--sync</span></span>
+<span id="cb11-184"><a href="#cb11-184" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-185"><a href="#cb11-185" aria-hidden="true" tabindex="-1"></a><span class="co"># Or pip-tools (classic)</span></span>
+<span id="cb11-186"><a href="#cb11-186" aria-hidden="true" tabindex="-1"></a><span class="ex">pip-compile</span> requirements.in <span class="at">-o</span> requirements.lock</span>
+<span id="cb11-187"><a href="#cb11-187" aria-hidden="true" tabindex="-1"></a><span class="ex">pip-sync</span> requirements.lock</span>
+<span id="cb11-188"><a href="#cb11-188" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb11-189"><a href="#cb11-189" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-190"><a href="#cb11-190" aria-hidden="true" tabindex="-1"></a>The <span class="in">`.in`</span> file contains your top-level constraints; the <span class="in">`.lock`</span> file contains the full resolved graph with hashes. Commit both.</span>
+<span id="cb11-191"><a href="#cb11-191" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-192"><a href="#cb11-192" aria-hidden="true" tabindex="-1"></a>**OS-level binaries drift.** Your lockfile pins Python packages. It does not pin the system's <span class="in">`libgomp`</span>, <span class="in">`libstdc++`</span>, or OpenSSL. Dockerise.</span>
+<span id="cb11-193"><a href="#cb11-193" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-194"><a href="#cb11-194" aria-hidden="true" tabindex="-1"></a><span class="in">```dockerfile</span></span>
+<span id="cb11-195"><a href="#cb11-195" aria-hidden="true" tabindex="-1"></a><span class="in"># Dockerfile — training image</span></span>
+<span id="cb11-196"><a href="#cb11-196" aria-hidden="true" tabindex="-1"></a><span class="in">FROM python:3.11-slim-bookworm</span></span>
+<span id="cb11-197"><a href="#cb11-197" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-198"><a href="#cb11-198" aria-hidden="true" tabindex="-1"></a><span class="in"># Pin OS deps too</span></span>
+<span id="cb11-199"><a href="#cb11-199" aria-hidden="true" tabindex="-1"></a><span class="in">RUN apt-get update &amp;&amp; apt-get install -y --no-install-recommends \</span></span>
+<span id="cb11-200"><a href="#cb11-200" aria-hidden="true" tabindex="-1"></a><span class="in">      build-essential=12.9 \</span></span>
+<span id="cb11-201"><a href="#cb11-201" aria-hidden="true" tabindex="-1"></a><span class="in">      git=1:2.39.2-1.1 \</span></span>
+<span id="cb11-202"><a href="#cb11-202" aria-hidden="true" tabindex="-1"></a><span class="in">    &amp;&amp; rm -rf /var/lib/apt/lists/*</span></span>
+<span id="cb11-203"><a href="#cb11-203" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-204"><a href="#cb11-204" aria-hidden="true" tabindex="-1"></a><span class="in">WORKDIR /workspace</span></span>
+<span id="cb11-205"><a href="#cb11-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-206"><a href="#cb11-206" aria-hidden="true" tabindex="-1"></a><span class="in"># Install uv for fast, reproducible installs</span></span>
+<span id="cb11-207"><a href="#cb11-207" aria-hidden="true" tabindex="-1"></a><span class="in">RUN pip install --no-cache-dir uv==0.4.27</span></span>
+<span id="cb11-208"><a href="#cb11-208" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-209"><a href="#cb11-209" aria-hidden="true" tabindex="-1"></a><span class="in">COPY requirements.lock .</span></span>
+<span id="cb11-210"><a href="#cb11-210" aria-hidden="true" tabindex="-1"></a><span class="in">RUN uv pip install --system --no-deps -r requirements.lock</span></span>
+<span id="cb11-211"><a href="#cb11-211" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-212"><a href="#cb11-212" aria-hidden="true" tabindex="-1"></a><span class="in">COPY src/ src/</span></span>
+<span id="cb11-213"><a href="#cb11-213" aria-hidden="true" tabindex="-1"></a><span class="in">COPY pipeline/ pipeline/</span></span>
+<span id="cb11-214"><a href="#cb11-214" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-215"><a href="#cb11-215" aria-hidden="true" tabindex="-1"></a><span class="in">ENV PYTHONHASHSEED=0 \</span></span>
+<span id="cb11-216"><a href="#cb11-216" aria-hidden="true" tabindex="-1"></a><span class="in">    PYTHONDONTWRITEBYTECODE=1 \</span></span>
+<span id="cb11-217"><a href="#cb11-217" aria-hidden="true" tabindex="-1"></a><span class="in">    PYTHONUNBUFFERED=1</span></span>
+<span id="cb11-218"><a href="#cb11-218" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-219"><a href="#cb11-219" aria-hidden="true" tabindex="-1"></a><span class="in">CMD ["dagster", "job", "execute", "-j", "train_credit_model"]</span></span>
+<span id="cb11-220"><a href="#cb11-220" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb11-221"><a href="#cb11-221" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-222"><a href="#cb11-222" aria-hidden="true" tabindex="-1"></a>Pin the *base image* by digest once the Dockerfile is stable:</span>
+<span id="cb11-223"><a href="#cb11-223" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-224"><a href="#cb11-224" aria-hidden="true" tabindex="-1"></a><span class="in">```dockerfile</span></span>
+<span id="cb11-225"><a href="#cb11-225" aria-hidden="true" tabindex="-1"></a><span class="in">FROM python:3.11-slim-bookworm@sha256:a1c2e3...   # the exact image, not a floating tag</span></span>
+<span id="cb11-226"><a href="#cb11-226" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb11-227"><a href="#cb11-227" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-228"><a href="#cb11-228" aria-hidden="true" tabindex="-1"></a>**GPU drivers and CUDA.** The matrix that bites hardest. A PyTorch wheel built for CUDA 12.1 (<span class="in">`torch==2.3.0+cu121`</span>) requires an NVIDIA driver ≥ 530. Your host upgraded to driver 550 last week; your pinned driver was 525. Training now fails with <span class="in">`CUDA error: no kernel image is available for execution on the device`</span>, or worse, silently falls back to a slower kernel path. For GPU work, use NVIDIA's container images as the base — they ship a known CUDA + cuDNN + NCCL combination:</span>
+<span id="cb11-229"><a href="#cb11-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-230"><a href="#cb11-230" aria-hidden="true" tabindex="-1"></a><span class="in">```dockerfile</span></span>
+<span id="cb11-231"><a href="#cb11-231" aria-hidden="true" tabindex="-1"></a><span class="in">FROM nvidia/cuda:12.1.0-cudnn8-runtime-ubuntu22.04</span></span>
+<span id="cb11-232"><a href="#cb11-232" aria-hidden="true" tabindex="-1"></a><span class="in"># then install Python and your packages on top</span></span>
+<span id="cb11-233"><a href="#cb11-233" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb11-234"><a href="#cb11-234" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-235"><a href="#cb11-235" aria-hidden="true" tabindex="-1"></a>And run with <span class="in">`--gpus all`</span> under Docker 19.03+ with the NVIDIA Container Toolkit installed on the host. The host driver still needs to be new enough for the image's CUDA runtime; NVIDIA's compatibility matrix is the authoritative reference.</span>
+<span id="cb11-236"><a href="#cb11-236" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-237"><a href="#cb11-237" aria-hidden="true" tabindex="-1"></a><span class="fu">## Pipeline testing — data contracts and smoke tests</span></span>
+<span id="cb11-238"><a href="#cb11-238" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-239"><a href="#cb11-239" aria-hidden="true" tabindex="-1"></a>Code tests catch logic errors. Data contracts catch the failure mode that actually bites ML: schema drift, null-rate spikes, and distributional shifts upstream that silently poison training.</span>
+<span id="cb11-240"><a href="#cb11-240" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-241"><a href="#cb11-241" aria-hidden="true" tabindex="-1"></a>Two shapes of test, both cheap, both run before each training job.</span>
+<span id="cb11-242"><a href="#cb11-242" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-243"><a href="#cb11-243" aria-hidden="true" tabindex="-1"></a>**Schema and value validation.** Great Expectations or Pydantic for row-level schema; Pandera for DataFrame-level constraints. The minimum is: declared columns present, dtypes match, null fraction below a threshold, categorical values within a known set, numeric ranges plausible.</span>
+<span id="cb11-244"><a href="#cb11-244" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-245"><a href="#cb11-245" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb11-246"><a href="#cb11-246" aria-hidden="true" tabindex="-1"></a><span class="co"># tests/contracts.py</span></span>
+<span id="cb11-247"><a href="#cb11-247" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandera <span class="im">as</span> pa</span>
+<span id="cb11-248"><a href="#cb11-248" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pandera.typing <span class="im">import</span> Series</span>
+<span id="cb11-249"><a href="#cb11-249" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-250"><a href="#cb11-250" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> CustomerFeatures(pa.DataFrameModel):</span>
+<span id="cb11-251"><a href="#cb11-251" aria-hidden="true" tabindex="-1"></a>    customer_id: Series[<span class="bu">str</span>] <span class="op">=</span> pa.Field(unique<span class="op">=</span><span class="va">True</span>, str_matches<span class="op">=</span><span class="vs">r"</span><span class="dv">^</span><span class="vs">CUST-</span><span class="dv">\d</span><span class="op">{8}</span><span class="dv">$</span><span class="vs">"</span>)</span>
+<span id="cb11-252"><a href="#cb11-252" aria-hidden="true" tabindex="-1"></a>    age: Series[<span class="bu">int</span>] <span class="op">=</span> pa.Field(ge<span class="op">=</span><span class="dv">18</span>, le<span class="op">=</span><span class="dv">100</span>, nullable<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb11-253"><a href="#cb11-253" aria-hidden="true" tabindex="-1"></a>    tenure_months: Series[<span class="bu">int</span>] <span class="op">=</span> pa.Field(ge<span class="op">=</span><span class="dv">0</span>, le<span class="op">=</span><span class="dv">600</span>)</span>
+<span id="cb11-254"><a href="#cb11-254" aria-hidden="true" tabindex="-1"></a>    credit_score: Series[<span class="bu">int</span>] <span class="op">=</span> pa.Field(ge<span class="op">=</span><span class="dv">300</span>, le<span class="op">=</span><span class="dv">850</span>, nullable<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb11-255"><a href="#cb11-255" aria-hidden="true" tabindex="-1"></a>    income_bracket: Series[<span class="bu">str</span>] <span class="op">=</span> pa.Field(isin<span class="op">=</span>[<span class="st">"low"</span>, <span class="st">"mid"</span>, <span class="st">"high"</span>, <span class="st">"top"</span>])</span>
+<span id="cb11-256"><a href="#cb11-256" aria-hidden="true" tabindex="-1"></a>    default_flag: Series[<span class="bu">int</span>] <span class="op">=</span> pa.Field(isin<span class="op">=</span>[<span class="dv">0</span>, <span class="dv">1</span>])</span>
+<span id="cb11-257"><a href="#cb11-257" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-258"><a href="#cb11-258" aria-hidden="true" tabindex="-1"></a>    <span class="kw">class</span> Config:</span>
+<span id="cb11-259"><a href="#cb11-259" aria-hidden="true" tabindex="-1"></a>        strict <span class="op">=</span> <span class="va">True</span>       <span class="co"># reject unexpected columns</span></span>
+<span id="cb11-260"><a href="#cb11-260" aria-hidden="true" tabindex="-1"></a>        <span class="bu">coerce</span> <span class="op">=</span> <span class="va">False</span>      <span class="co"># fail loudly on dtype mismatch rather than coercing</span></span>
+<span id="cb11-261"><a href="#cb11-261" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb11-262"><a href="#cb11-262" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-263"><a href="#cb11-263" aria-hidden="true" tabindex="-1"></a>Call <span class="in">`CustomerFeatures.validate(df)`</span> as the first step of your <span class="in">`features`</span> asset. A schema violation now fails *before* GPU time is burned.</span>
+<span id="cb11-264"><a href="#cb11-264" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-265"><a href="#cb11-265" aria-hidden="true" tabindex="-1"></a>**Smoke test on a small-fraction dataset.** A canary run of the full pipeline on 1% of the data, ten minutes, run on every pull request. Not for model quality — for pipeline correctness. It catches: a column rename upstream, a type coercion bug, an out-of-memory feature transform, a model-save path that silently overwrites.</span>
+<span id="cb11-266"><a href="#cb11-266" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-267"><a href="#cb11-267" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb11-268"><a href="#cb11-268" aria-hidden="true" tabindex="-1"></a><span class="co"># tests/test_pipeline_smoke.py</span></span>
+<span id="cb11-269"><a href="#cb11-269" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pytest</span>
+<span id="cb11-270"><a href="#cb11-270" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dagster <span class="im">import</span> materialize</span>
+<span id="cb11-271"><a href="#cb11-271" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pipeline.assets <span class="im">import</span> credit_model, features_table, raw_data</span>
+<span id="cb11-272"><a href="#cb11-272" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-273"><a href="#cb11-273" aria-hidden="true" tabindex="-1"></a><span class="at">@pytest.mark.smoke</span></span>
+<span id="cb11-274"><a href="#cb11-274" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_pipeline_end_to_end_on_sample(tmp_path, monkeypatch):</span>
+<span id="cb11-275"><a href="#cb11-275" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Run the full DAG on a 1% sample; assert each asset materialises."""</span></span>
+<span id="cb11-276"><a href="#cb11-276" aria-hidden="true" tabindex="-1"></a>    monkeypatch.setenv(<span class="st">"DATA_SAMPLE_FRACTION"</span>, <span class="st">"0.01"</span>)</span>
+<span id="cb11-277"><a href="#cb11-277" aria-hidden="true" tabindex="-1"></a>    monkeypatch.setenv(<span class="st">"MLFLOW_TRACKING_URI"</span>, <span class="ss">f"file://</span><span class="sc">{</span>tmp_path<span class="sc">}</span><span class="ss">/mlruns"</span>)</span>
+<span id="cb11-278"><a href="#cb11-278" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-279"><a href="#cb11-279" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> materialize(</span>
+<span id="cb11-280"><a href="#cb11-280" aria-hidden="true" tabindex="-1"></a>        assets<span class="op">=</span>[raw_data, features_table, credit_model],</span>
+<span id="cb11-281"><a href="#cb11-281" aria-hidden="true" tabindex="-1"></a>        run_config<span class="op">=</span>{<span class="st">"ops"</span>: {<span class="st">"credit_model"</span>: {<span class="st">"config"</span>: {<span class="st">"n_estimators"</span>: <span class="dv">20</span>}}}},</span>
+<span id="cb11-282"><a href="#cb11-282" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb11-283"><a href="#cb11-283" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> result.success</span>
+<span id="cb11-284"><a href="#cb11-284" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> result.output_for_node(<span class="st">"credit_model"</span>) <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
+<span id="cb11-285"><a href="#cb11-285" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb11-286"><a href="#cb11-286" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-287"><a href="#cb11-287" aria-hidden="true" tabindex="-1"></a>Breck et al. 2017's *ML Test Score* paper enumerates 28 tests across model, data, infra, and monitoring axes. Not all are worth the ceremony on day one, but data-contract tests and a smoke run are the two that pay back fastest.</span>
+<span id="cb11-288"><a href="#cb11-288" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-289"><a href="#cb11-289" aria-hidden="true" tabindex="-1"></a><span class="fu">## Failure modes and diagnostics</span></span>
+<span id="cb11-290"><a href="#cb11-290" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-291"><a href="#cb11-291" aria-hidden="true" tabindex="-1"></a>What breaks in production reproducibility, and how you'd see it:</span>
+<span id="cb11-292"><a href="#cb11-292" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-293"><a href="#cb11-293" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Non-deterministic training despite a fixed seed.** You set <span class="in">`random_state`</span> on the model but forgot <span class="in">`numpy.random.seed`</span>, <span class="in">`torch.manual_seed`</span>, <span class="in">`torch.cuda.manual_seed_all`</span>, <span class="in">`PYTHONHASHSEED`</span>, and <span class="in">`torch.use_deterministic_algorithms(True)`</span>. Diagnostic: two back-to-back runs on the same data give different loss curves. Fix: a <span class="in">`seed_everything(seed)`</span> function called at the top of every entrypoint.</span>
+<span id="cb11-294"><a href="#cb11-294" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**cuDNN non-determinism.** Even with all seeds set, some cuDNN convolution algorithms are non-deterministic for speed. Set <span class="in">`torch.backends.cudnn.deterministic = True`</span> and <span class="in">`torch.backends.cudnn.benchmark = False`</span>. Expect a 10–30% slowdown; it is the price of bit-identical reruns.</span>
+<span id="cb11-295"><a href="#cb11-295" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Data drift between training and backfill.** You retrain on "last 90 days" and the window silently shifted. Diagnostic: feature distribution histograms diverge between the registered model's metadata and the current retrain. Fix: record the exact date range as a dataset parameter in DVC/MLflow, not as "now minus 90 days" computed at runtime.</span>
+<span id="cb11-296"><a href="#cb11-296" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**`pip install` succeeds locally, fails in CI.** Your local cache has a wheel that PyPI no longer ships (yanked release, or you installed from a local build). Diagnostic: <span class="in">`pip install --no-cache-dir -r requirements.lock`</span> in a fresh venv. Fix: always test the lockfile install clean.</span>
+<span id="cb11-297"><a href="#cb11-297" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Model file loads but predicts garbage.** You trained with <span class="in">`scikit-learn==1.3`</span>, load with <span class="in">`1.5`</span>; the pickle format changed subtly, no error, wrong predictions. Diagnostic: a canary prediction on a known input diverges from a stored reference. Fix: version-check at load time and refuse to load if the training environment's <span class="in">`scikit-learn`</span>/<span class="in">`torch`</span>/<span class="in">`xgboost`</span> version differs from the current one.</span>
+<span id="cb11-298"><a href="#cb11-298" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**DVC remote out of sync.** <span class="in">`dvc pull`</span> succeeds but delivers an older cache. Diagnostic: the content hash in <span class="in">`.dvc`</span> doesn't match the file size you expect. Fix: <span class="in">`dvc gc`</span> to clear stale caches, confirm remote config points to the right bucket, check IAM for a silent 403.</span>
+<span id="cb11-299"><a href="#cb11-299" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-300"><a href="#cb11-300" aria-hidden="true" tabindex="-1"></a><span class="fu">## End-to-end: Dagster + DVC + MLflow</span></span>
+<span id="cb11-301"><a href="#cb11-301" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-302"><a href="#cb11-302" aria-hidden="true" tabindex="-1"></a>The three-tool pattern that covers the most ground for the least glue.</span>
+<span id="cb11-303"><a href="#cb11-303" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-306"><a href="#cb11-306" aria-hidden="true" tabindex="-1"></a><span class="in">```{mermaid}</span></span>
+<span id="cb11-307"><a href="#cb11-307" aria-hidden="true" tabindex="-1"></a>flowchart TB</span>
+<span id="cb11-308"><a href="#cb11-308" aria-hidden="true" tabindex="-1"></a>    subgraph Git</span>
+<span id="cb11-309"><a href="#cb11-309" aria-hidden="true" tabindex="-1"></a>        code[Code + dvc.yaml + Dockerfile]</span>
+<span id="cb11-310"><a href="#cb11-310" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb11-311"><a href="#cb11-311" aria-hidden="true" tabindex="-1"></a>    subgraph DVC</span>
+<span id="cb11-312"><a href="#cb11-312" aria-hidden="true" tabindex="-1"></a>        raw[(raw.parquet)]</span>
+<span id="cb11-313"><a href="#cb11-313" aria-hidden="true" tabindex="-1"></a>        clean[(clean.parquet)]</span>
+<span id="cb11-314"><a href="#cb11-314" aria-hidden="true" tabindex="-1"></a>        features[(features.parquet)]</span>
+<span id="cb11-315"><a href="#cb11-315" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb11-316"><a href="#cb11-316" aria-hidden="true" tabindex="-1"></a>    subgraph Dagster</span>
+<span id="cb11-317"><a href="#cb11-317" aria-hidden="true" tabindex="-1"></a>        A1[raw_data asset] --&gt; A2[clean_data asset]</span>
+<span id="cb11-318"><a href="#cb11-318" aria-hidden="true" tabindex="-1"></a>        A2 --&gt; A3[features_table asset]</span>
+<span id="cb11-319"><a href="#cb11-319" aria-hidden="true" tabindex="-1"></a>        A3 --&gt; A4[credit_model asset]</span>
+<span id="cb11-320"><a href="#cb11-320" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb11-321"><a href="#cb11-321" aria-hidden="true" tabindex="-1"></a>    subgraph MLflow</span>
+<span id="cb11-322"><a href="#cb11-322" aria-hidden="true" tabindex="-1"></a>        R[Run: params + metrics + artifact]</span>
+<span id="cb11-323"><a href="#cb11-323" aria-hidden="true" tabindex="-1"></a>        M[Model Registry]</span>
+<span id="cb11-324"><a href="#cb11-324" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb11-325"><a href="#cb11-325" aria-hidden="true" tabindex="-1"></a>    code --&gt; A1</span>
+<span id="cb11-326"><a href="#cb11-326" aria-hidden="true" tabindex="-1"></a>    raw -.-&gt; A1</span>
+<span id="cb11-327"><a href="#cb11-327" aria-hidden="true" tabindex="-1"></a>    A1 -.-&gt; clean</span>
+<span id="cb11-328"><a href="#cb11-328" aria-hidden="true" tabindex="-1"></a>    A2 -.-&gt; features</span>
+<span id="cb11-329"><a href="#cb11-329" aria-hidden="true" tabindex="-1"></a>    A4 --&gt; R</span>
+<span id="cb11-330"><a href="#cb11-330" aria-hidden="true" tabindex="-1"></a>    R --&gt; M</span>
+<span id="cb11-331"><a href="#cb11-331" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb11-332"><a href="#cb11-332" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-333"><a href="#cb11-333" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Git** holds code, <span class="in">`dvc.yaml`</span>, and the environment definition (<span class="in">`requirements.lock`</span>, <span class="in">`Dockerfile`</span>).</span>
+<span id="cb11-334"><a href="#cb11-334" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**DVC** holds dataset versions, content-hashed to S3/GCS.</span>
+<span id="cb11-335"><a href="#cb11-335" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Dagster** orchestrates the asset DAG and surfaces lineage.</span>
+<span id="cb11-336"><a href="#cb11-336" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**MLflow** tracks the training run (parameters, metrics) and registers the resulting model.</span>
+<span id="cb11-337"><a href="#cb11-337" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-338"><a href="#cb11-338" aria-hidden="true" tabindex="-1"></a>Each layer has one job. Dagster calls <span class="in">`dvc pull`</span> as part of the ingest asset; the training asset logs to MLflow and returns the run ID; a downstream <span class="in">`register_model`</span> asset promotes the run's model to the registry if evaluation passes a quality gate. Six months later you have: a git SHA (code), a <span class="in">`.dvc`</span> hash (data), a container digest (environment), and an MLflow run ID (artifact). Those four coordinates re-identify the model exactly.</span>
+<span id="cb11-339"><a href="#cb11-339" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-340"><a href="#cb11-340" aria-hidden="true" tabindex="-1"></a><span class="fu">## References</span></span>
+<span id="cb11-341"><a href="#cb11-341" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-342"><a href="#cb11-342" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Sculley, D. et al.** "Hidden Technical Debt in Machine Learning Systems." *NeurIPS 2015*. <span class="ot">&lt;https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html&gt;</span>. The paper that named the problem; still the single most-cited reference in MLOps because every failure mode in this lecture is an instance of what it predicted.</span>
+<span id="cb11-343"><a href="#cb11-343" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Breck, Eric et al.** "The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction." *IEEE BigData 2017*. <span class="ot">&lt;https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/&gt;</span>. The 28-test rubric covering model, data, infrastructure, and monitoring tests.</span>
+<span id="cb11-344"><a href="#cb11-344" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Huyen, Chip.** *Designing Machine Learning Systems*. O'Reilly, 2022. Chapters 5–6 on training data and feature engineering, Chapter 10 on infrastructure and tooling.</span>
+<span id="cb11-345"><a href="#cb11-345" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Kleppmann, Martin.** *Designing Data-Intensive Applications*. O'Reilly, 2017. Not ML-specific, but the batch-processing and data-lineage chapters (10, 11) are the foundation every orchestrator inherits from.</span>
+<span id="cb11-346"><a href="#cb11-346" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Dagster docs.** <span class="ot">&lt;https://docs.dagster.io/&gt;</span>. The asset-centric mental model is explained best in the "Software-defined assets" section.</span>
+<span id="cb11-347"><a href="#cb11-347" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Airflow docs.** <span class="ot">&lt;https://airflow.apache.org/docs/&gt;</span>. The canonical operator reference.</span>
+<span id="cb11-348"><a href="#cb11-348" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Prefect docs.** <span class="ot">&lt;https://docs.prefect.io/&gt;</span>.</span>
+<span id="cb11-349"><a href="#cb11-349" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**DVC docs.** <span class="ot">&lt;https://dvc.org/doc&gt;</span>. Start with "Get Started" and the <span class="in">`dvc.yaml`</span> pipeline tutorial.</span>
+<span id="cb11-350"><a href="#cb11-350" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**LakeFS docs.** <span class="ot">&lt;https://docs.lakefs.io/&gt;</span>.</span>
+<span id="cb11-351"><a href="#cb11-351" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**MLflow docs.** <span class="ot">&lt;https://mlflow.org/docs/latest/index.html&gt;</span>.</span>
+<span id="cb11-352"><a href="#cb11-352" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-353"><a href="#cb11-353" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
+<span id="cb11-354"><a href="#cb11-354" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-355"><a href="#cb11-355" aria-hidden="true" tabindex="-1"></a>→ <span class="co">[</span><span class="ot">Lecture 4 · Deployment</span><span class="co">](04-deployment.qmd)</span> — from a registered MLflow artifact to a running endpoint, with the trade-offs between batch, real-time, FastAPI, Ray Serve, Triton, and BentoML named.</span>
+</code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">

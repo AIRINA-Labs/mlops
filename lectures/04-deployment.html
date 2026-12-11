@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Batch vs real-time serving, serving-framework choice, model packaging, containerisation for ML, release strategies (canary, shadow, blue-green, A/B), feature stores, and the deployment bugs you’ll actually meet.">
 
 <title>4 · Deployment – MLOps — AIRINA Labs</title>
 <style>
@@ -85,9 +86,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-c36e5510a9883e0173856dce3fa20177.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-8257bcfefb53ce571a305e9cff3adb0f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-c36e5510a9883e0173856dce3fa20177.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-78089faa40d358c8e51550ff2f24e814.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-a8b0219742e85bcefcb71ef9e5640123.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-78089faa40d358c8e51550ff2f24e814.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -116,6 +117,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 <style>html{ scroll-behavior: smooth; }</style>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
 
 
 <link rel="stylesheet" href="../assets/styles.css">
@@ -492,10 +496,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#three-deployment-patterns" id="toc-three-deployment-patterns" class="nav-link active" data-scroll-target="#three-deployment-patterns">Three deployment patterns</a></li>
-  <li><a href="#real-time-with-fastapi-sketch" id="toc-real-time-with-fastapi-sketch" class="nav-link" data-scroll-target="#real-time-with-fastapi-sketch">Real-time with FastAPI (sketch)</a></li>
-  <li><a href="#containerising" id="toc-containerising" class="nav-link" data-scroll-target="#containerising">Containerising</a></li>
-  <li><a href="#what-production-grade-serving-adds" id="toc-what-production-grade-serving-adds" class="nav-link" data-scroll-target="#what-production-grade-serving-adds">What production-grade serving adds</a></li>
+  <li><a href="#what-youll-get-from-this-lecture" id="toc-what-youll-get-from-this-lecture" class="nav-link active" data-scroll-target="#what-youll-get-from-this-lecture">What you’ll get from this lecture</a></li>
+  <li><a href="#batch-vs-real-time-the-first-decision" id="toc-batch-vs-real-time-the-first-decision" class="nav-link" data-scroll-target="#batch-vs-real-time-the-first-decision">Batch vs real-time — the first decision</a></li>
+  <li><a href="#serving-frameworks-picking-one" id="toc-serving-frameworks-picking-one" class="nav-link" data-scroll-target="#serving-frameworks-picking-one">Serving frameworks — picking one</a></li>
+  <li><a href="#model-packaging-pick-the-interchange-format" id="toc-model-packaging-pick-the-interchange-format" class="nav-link" data-scroll-target="#model-packaging-pick-the-interchange-format">Model packaging — pick the interchange format</a></li>
+  <li><a href="#containerisation-a-dockerfile-that-behaves" id="toc-containerisation-a-dockerfile-that-behaves" class="nav-link" data-scroll-target="#containerisation-a-dockerfile-that-behaves">Containerisation — a Dockerfile that behaves</a></li>
+  <li><a href="#infrastructure-where-this-runs" id="toc-infrastructure-where-this-runs" class="nav-link" data-scroll-target="#infrastructure-where-this-runs">Infrastructure — where this runs</a></li>
+  <li><a href="#release-strategies-rolling-out-a-new-model" id="toc-release-strategies-rolling-out-a-new-model" class="nav-link" data-scroll-target="#release-strategies-rolling-out-a-new-model">Release strategies — rolling out a new model</a></li>
+  <li><a href="#feature-stores-the-hardest-bug-class-in-one-subsystem" id="toc-feature-stores-the-hardest-bug-class-in-one-subsystem" class="nav-link" data-scroll-target="#feature-stores-the-hardest-bug-class-in-one-subsystem">Feature stores — the hardest bug class in one subsystem</a></li>
+  <li><a href="#deployment-bugs-youll-actually-meet" id="toc-deployment-bugs-youll-actually-meet" class="nav-link" data-scroll-target="#deployment-bugs-youll-actually-meet">Deployment bugs you’ll actually meet</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   <li><a href="#next" id="toc-next" class="nav-link" data-scroll-target="#next">Next</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/AIRINA-Labs/mlops/edit/main/lectures/04-deployment.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/AIRINA-Labs/mlops/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
@@ -507,9 +517,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../lectures/01-what-mlops-solves.html">Lectures</a></li><li class="breadcrumb-item"><a href="../lectures/04-deployment.html">4 · Deployment</a></li></ol></nav>
 <div class="quarto-title">
 <div class="quarto-title-block"><div><h1 class="title">4 · Deployment</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
-<p class="subtitle lead">From .pkl to a running endpoint, with the trade-offs named</p>
+<p class="subtitle lead">From a registered artifact to a running endpoint — with the trade-offs named</p>
 </div>
 
+<div>
+  <div class="description">
+    Batch vs real-time serving, serving-framework choice, model packaging, containerisation for ML, release strategies (canary, shadow, blue-green, A/B), feature stores, and the deployment bugs you’ll actually meet.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -524,21 +539,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div class="callout callout-style-default callout-warning callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Status
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Draft outline — full content to follow.</p>
-</div>
-</div>
-<section id="three-deployment-patterns" class="level2">
-<h2 class="anchored" data-anchor-id="three-deployment-patterns">Three deployment patterns</h2>
+<section id="what-youll-get-from-this-lecture" class="level2">
+<h2 class="anchored" data-anchor-id="what-youll-get-from-this-lecture">What you’ll get from this lecture</h2>
+<p>By the end of this page you’ll be able to:</p>
+<ul>
+<li>Decide between batch and real-time serving on the first-principles axes: latency SLO, cost, feature freshness, and infra load.</li>
+<li>Pick a serving framework — FastAPI, Ray Serve, Triton, BentoML, Seldon, KServe — against your team’s constraints rather than from a Twitter poll.</li>
+<li>Write a production Dockerfile for an ML model with GPU support, layer caching, and a sane runtime size.</li>
+<li>Roll out a new model version with shadow, canary, A/B, or blue-green — and know which one is right.</li>
+<li>Diagnose the three deployment bugs that catch every team at least once: training/serving skew, missing-feature-at-inference, and model-version mismatch.</li>
+</ul>
+</section>
+<section id="batch-vs-real-time-the-first-decision" class="level2">
+<h2 class="anchored" data-anchor-id="batch-vs-real-time-the-first-decision">Batch vs real-time — the first decision</h2>
+<p>Everything downstream flows from one question: <strong>does the consumer need the prediction within the time budget of a user interaction, or can it tolerate hours?</strong></p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -547,78 +561,455 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </colgroup>
 <thead>
 <tr class="header">
-<th>Pattern</th>
-<th>Latency</th>
-<th>Example</th>
+<th>Axis</th>
+<th>Batch</th>
+<th>Real-time</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><strong>Real-time API</strong></td>
-<td>~10–100 ms</td>
-<td>Credit scoring at loan-application time</td>
+<td><strong>Latency</strong></td>
+<td>Minutes to hours</td>
+<td>~1–200 ms per request</td>
 </tr>
 <tr class="even">
-<td><strong>Batch</strong></td>
-<td>Seconds to hours</td>
-<td>Nightly fraud scoring of yesterday’s transactions</td>
+<td><strong>Throughput</strong></td>
+<td>Millions of rows per job</td>
+<td>10–10 000 QPS per replica</td>
 </tr>
 <tr class="odd">
-<td><strong>Embedded</strong></td>
-<td>Microseconds</td>
-<td>On-device recommendations in a mobile app</td>
+<td><strong>Cost</strong></td>
+<td>Low (burst compute, release)</td>
+<td>High (always-on, headroom)</td>
+</tr>
+<tr class="even">
+<td><strong>Feature freshness</strong></td>
+<td>As fresh as the batch cadence</td>
+<td>Up to the millisecond if features are online</td>
+</tr>
+<tr class="odd">
+<td><strong>Infra complexity</strong></td>
+<td>A scheduled job + a warehouse</td>
+<td>Load balancer, autoscaler, health checks, monitoring</td>
+</tr>
+<tr class="even">
+<td><strong>Rollback</strong></td>
+<td>Rerun the job</td>
+<td>Redeploy; traffic shift</td>
+</tr>
+<tr class="odd">
+<td><strong>Example</strong></td>
+<td>Nightly churn scoring; weekly recommendation refresh; fraud scoring of yesterday’s transactions</td>
+<td>Credit decision at loan application; ad click prediction; recommender in a product feed</td>
 </tr>
 </tbody>
 </table>
-<p>Choose based on who consumes the predictions and how fast. Latency requirements drive everything else.</p>
+<p><strong>When batch wins.</strong> Predictions are consumed from a table, not a request path. The decision window is “by morning,” not “by the next click.” Freshness lag of hours is acceptable. The serving-infra you need collapses to a cron and a table.</p>
+<p><strong>When real-time wins.</strong> The prediction is on the critical path of a user interaction. Features depend on the request itself (the current session, a just-submitted form). A stale prediction is worse than a slightly less accurate fresh one.</p>
+<p><strong>When you want both: the hybrid.</strong> Precompute heavy candidates offline (batch); rerank lightly online (real-time). This is the standard pattern for recommendations at scale — most of the cost is in generating the top-1000 candidates per user nightly; the user-facing path ranks 1000 → 10 in 15 ms. YouTube, Netflix, and every large-scale recommender you’ve used runs on this shape.</p>
+<div class="cell" data-layout-align="default">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>flowchart LR</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    subgraph Offline</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>        B[Batch candidate generator] --&gt; C[(Candidate table per user)]</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    subgraph Online</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        U[User request] --&gt; R[Reranker + context features]</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        C -.-&gt; R</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        R --&gt; Resp[Top-10 response]</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    end</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
 </section>
-<section id="real-time-with-fastapi-sketch" class="level2">
-<h2 class="anchored" data-anchor-id="real-time-with-fastapi-sketch">Real-time with FastAPI (sketch)</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># serve.py</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastapi <span class="im">import</span> FastAPI</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pydantic <span class="im">import</span> BaseModel</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> joblib</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> FastAPI()</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> joblib.load(<span class="st">"model.pkl"</span>)</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> PredictRequest(BaseModel):</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    features: <span class="bu">list</span>[<span class="bu">float</span>]</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="at">@app.post</span>(<span class="st">"/predict"</span>)</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> predict(req: PredictRequest) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.array(req.features).reshape(<span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>)</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    proba <span class="op">=</span> <span class="bu">float</span>(model.predict_proba(x)[<span class="dv">0</span>, <span class="dv">1</span>])</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"probability"</span>: proba, <span class="st">"model_version"</span>: <span class="st">"credit-v2.3"</span>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Add: authentication, input validation, timeout, rate limiting, logging. In production the above is a 10-line toy; the serving layer is often 10× the original model code.</p>
-</section>
-<section id="containerising" class="level2">
-<h2 class="anchored" data-anchor-id="containerising">Containerising</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Dockerfile</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.11-slim</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> requirements.txt .</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">pip</span> install <span class="at">--no-cache-dir</span> <span class="at">-r</span> requirements.txt</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> serve.py model.pkl .</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"uvicorn"</span>, <span class="st">"serve:app"</span>, <span class="st">"--host"</span>, <span class="st">"0.0.0.0"</span>, <span class="st">"--port"</span>, <span class="st">"8000"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Build and run:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> build <span class="at">-t</span> credit-model:v2.3 .</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">-p</span> 8000:8000 credit-model:v2.3</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</section>
-<section id="what-production-grade-serving-adds" class="level2">
-<h2 class="anchored" data-anchor-id="what-production-grade-serving-adds">What production-grade serving adds</h2>
+<section id="serving-frameworks-picking-one" class="level2">
+<h2 class="anchored" data-anchor-id="serving-frameworks-picking-one">Serving frameworks — picking one</h2>
+<p>Six real options. The decision axes are: language, scaling model, GPU support, framework interop, and operational weight.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Framework</th>
+<th>Written in</th>
+<th>Best for</th>
+<th>Weakness</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>FastAPI</strong> (bare)</td>
+<td>Python + Starlette</td>
+<td>A single-model service you own fully; low ceremony</td>
+<td>You build autoscaling, batching, GPU scheduling yourself</td>
+</tr>
+<tr class="even">
+<td><strong>Ray Serve</strong></td>
+<td>Python on Ray</td>
+<td>Python-native horizontal scaling, model composition, request batching, fractional-GPU scheduling</td>
+<td>Introduces Ray as a dependency; another cluster to run</td>
+</tr>
+<tr class="odd">
+<td><strong>NVIDIA Triton</strong></td>
+<td>C++ with Python/ONNX/TF/PyTorch backends</td>
+<td>GPU-heavy workloads, multiple models per GPU, dynamic batching, ensemble pipelines</td>
+<td>C++ server, more ops surface, best when GPU utilisation matters</td>
+</tr>
+<tr class="even">
+<td><strong>BentoML</strong></td>
+<td>Python</td>
+<td>Packaging-first — treat a model + runtime as a shippable “Bento”; good CI/CD story</td>
+<td>Opinionated; some leakage between build-time and run-time abstractions</td>
+</tr>
+<tr class="odd">
+<td><strong>TorchServe</strong></td>
+<td>Java + Python workers</td>
+<td>PyTorch-first shops; built-in model versioning</td>
+<td>Less active than Ray Serve / Triton; limited framework interop</td>
+</tr>
+<tr class="even">
+<td><strong>Seldon Core</strong></td>
+<td>Kubernetes operator (Go)</td>
+<td>Kubernetes-native serving with graphs of models, explainers, routers</td>
+<td>Only if you’re already on Kubernetes; heavy if not</td>
+</tr>
+<tr class="odd">
+<td><strong>KServe</strong></td>
+<td>Kubernetes operator (Go)</td>
+<td>Same niche as Seldon; tighter CNCF alignment; serverless autoscaling via Knative</td>
+<td>Same caveats as Seldon</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Defaults, by situation:</strong></p>
 <ul>
-<li><strong>Multiple versions behind a proxy</strong> (shadow traffic, canary release, A/B).</li>
-<li><strong>Model cache / warm-up</strong> to avoid cold-start.</li>
-<li><strong>Batch inference</strong> fallback for high throughput.</li>
-<li><strong>Observability</strong> — tracing, structured logs with request ID.</li>
-<li><strong>Hardware acceleration</strong> (ONNX Runtime, TorchServe, Triton).</li>
+<li>One model, Python shop, modest load (&lt; 100 QPS per replica, CPU-fine): <strong>FastAPI</strong>. The simplest thing that could work.</li>
+<li>Multi-model, Python, GPU, want batching and composition without leaving Python: <strong>Ray Serve</strong>.</li>
+<li>GPU utilisation is the bottleneck, multiple models per GPU, heavy batching: <strong>Triton</strong>.</li>
+<li>Already on Kubernetes with a platform team: <strong>KServe</strong> (or Seldon).</li>
+<li>The model moves across environments a lot and packaging is the main pain: <strong>BentoML</strong>.</li>
+</ul>
+<p>A FastAPI baseline — the production version, not the toy:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># serving/app.py</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> __future__ <span class="im">import</span> annotations</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> uuid</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> contextlib <span class="im">import</span> asynccontextmanager</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> typing <span class="im">import</span> Annotated</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> mlflow.pyfunc</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastapi <span class="im">import</span> Depends, FastAPI, Header, HTTPException, Request</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastapi.responses <span class="im">import</span> JSONResponse</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pydantic <span class="im">import</span> BaseModel, Field, field_validator</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> prometheus_client <span class="im">import</span> Counter, Histogram, make_asgi_app</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.middleware.base <span class="im">import</span> BaseHTTPMiddleware</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- metrics ------------------------------------------------------------</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>REQ_COUNT <span class="op">=</span> Counter(<span class="st">"predict_requests_total"</span>, <span class="st">"Total requests"</span>, [<span class="st">"status"</span>])</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>REQ_LATENCY <span class="op">=</span> Histogram(</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>    <span class="st">"predict_latency_seconds"</span>,</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Prediction latency"</span>,</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>    buckets<span class="op">=</span>(<span class="fl">0.005</span>, <span class="fl">0.01</span>, <span class="fl">0.025</span>, <span class="fl">0.05</span>, <span class="fl">0.1</span>, <span class="fl">0.25</span>, <span class="fl">0.5</span>, <span class="fl">1.0</span>, <span class="fl">2.5</span>),</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- model lifecycle ----------------------------------------------------</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>MODEL: mlflow.pyfunc.PyFuncModel <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>MODEL_VERSION <span class="op">=</span> <span class="st">"credit-default@v2.3"</span>      <span class="co"># pin, don't float</span></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>MODEL_GIT_SHA <span class="op">=</span> <span class="st">"7f3e2a1"</span>                  <span class="co"># stamped at build time</span></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a><span class="at">@asynccontextmanager</span></span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> lifespan(app: FastAPI):</span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>    <span class="kw">global</span> MODEL</span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>    MODEL <span class="op">=</span> mlflow.pyfunc.load_model(<span class="ss">f"models:/credit-default/Production"</span>)</span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>    <span class="cf">yield</span></span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>    MODEL <span class="op">=</span> <span class="va">None</span></span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> FastAPI(lifespan<span class="op">=</span>lifespan, title<span class="op">=</span><span class="st">"credit-scoring"</span>, version<span class="op">=</span>MODEL_VERSION)</span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>app.mount(<span class="st">"/metrics"</span>, make_asgi_app())</span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- schema -------------------------------------------------------------</span></span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a>FEATURE_NAMES <span class="op">=</span> (</span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>    <span class="st">"age"</span>, <span class="st">"tenure_months"</span>, <span class="st">"credit_score"</span>, <span class="st">"income_bracket_enc"</span>,</span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>    <span class="st">"n_products"</span>, <span class="st">"months_since_last_default"</span>,</span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> PredictRequest(BaseModel):</span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>    customer_id: <span class="bu">str</span> <span class="op">=</span> Field(pattern<span class="op">=</span><span class="vs">r"</span><span class="dv">^</span><span class="vs">CUST-</span><span class="dv">\d</span><span class="op">{8}</span><span class="dv">$</span><span class="vs">"</span>)</span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>    features: <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">float</span>]</span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a>    <span class="at">@field_validator</span>(<span class="st">"features"</span>)</span>
+<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a>    <span class="at">@classmethod</span></span>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> required_features_present(cls, v: <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">float</span>]) <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">float</span>]:</span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a>        missing <span class="op">=</span> <span class="bu">set</span>(FEATURE_NAMES) <span class="op">-</span> v.keys()</span>
+<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> missing:</span>
+<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"missing features: </span><span class="sc">{</span><span class="bu">sorted</span>(missing)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> v</span>
+<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> PredictResponse(BaseModel):</span>
+<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a>    customer_id: <span class="bu">str</span></span>
+<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a>    probability: <span class="bu">float</span></span>
+<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a>    model_version: <span class="bu">str</span></span>
+<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a>    request_id: <span class="bu">str</span></span>
+<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- middleware: structured logging + correlation IDs -------------------</span></span>
+<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> RequestContextMiddleware(BaseHTTPMiddleware):</span>
+<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> dispatch(<span class="va">self</span>, request: Request, call_next):</span>
+<span id="cb2-71"><a href="#cb2-71" aria-hidden="true" tabindex="-1"></a>        request_id <span class="op">=</span> request.headers.get(<span class="st">"x-request-id"</span>) <span class="kw">or</span> <span class="bu">str</span>(uuid.uuid4())</span>
+<span id="cb2-72"><a href="#cb2-72" aria-hidden="true" tabindex="-1"></a>        start <span class="op">=</span> time.perf_counter()</span>
+<span id="cb2-73"><a href="#cb2-73" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb2-74"><a href="#cb2-74" aria-hidden="true" tabindex="-1"></a>            response <span class="op">=</span> <span class="cf">await</span> call_next(request)</span>
+<span id="cb2-75"><a href="#cb2-75" aria-hidden="true" tabindex="-1"></a>            REQ_COUNT.labels(status<span class="op">=</span><span class="bu">str</span>(response.status_code)).inc()</span>
+<span id="cb2-76"><a href="#cb2-76" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> response</span>
+<span id="cb2-77"><a href="#cb2-77" aria-hidden="true" tabindex="-1"></a>        <span class="cf">finally</span>:</span>
+<span id="cb2-78"><a href="#cb2-78" aria-hidden="true" tabindex="-1"></a>            REQ_LATENCY.observe(time.perf_counter() <span class="op">-</span> start)</span>
+<span id="cb2-79"><a href="#cb2-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-80"><a href="#cb2-80" aria-hidden="true" tabindex="-1"></a>app.add_middleware(RequestContextMiddleware)</span>
+<span id="cb2-81"><a href="#cb2-81" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-82"><a href="#cb2-82" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- endpoints ----------------------------------------------------------</span></span>
+<span id="cb2-83"><a href="#cb2-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-84"><a href="#cb2-84" aria-hidden="true" tabindex="-1"></a><span class="at">@app.post</span>(<span class="st">"/predict"</span>, response_model<span class="op">=</span>PredictResponse)</span>
+<span id="cb2-85"><a href="#cb2-85" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> predict(req: PredictRequest) <span class="op">-&gt;</span> PredictResponse:</span>
+<span id="cb2-86"><a href="#cb2-86" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> MODEL <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb2-87"><a href="#cb2-87" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> HTTPException(status_code<span class="op">=</span><span class="dv">503</span>, detail<span class="op">=</span><span class="st">"model not loaded"</span>)</span>
+<span id="cb2-88"><a href="#cb2-88" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.array([[req.features[n] <span class="cf">for</span> n <span class="kw">in</span> FEATURE_NAMES]], dtype<span class="op">=</span>np.float64)</span>
+<span id="cb2-89"><a href="#cb2-89" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb2-90"><a href="#cb2-90" aria-hidden="true" tabindex="-1"></a>        proba <span class="op">=</span> <span class="bu">float</span>(MODEL.predict(x)[<span class="dv">0</span>])</span>
+<span id="cb2-91"><a href="#cb2-91" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> e:</span>
+<span id="cb2-92"><a href="#cb2-92" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> HTTPException(status_code<span class="op">=</span><span class="dv">500</span>, detail<span class="op">=</span><span class="ss">f"inference error: </span><span class="sc">{</span>e<span class="sc">!s}</span><span class="ss">"</span>)</span>
+<span id="cb2-93"><a href="#cb2-93" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> PredictResponse(</span>
+<span id="cb2-94"><a href="#cb2-94" aria-hidden="true" tabindex="-1"></a>        customer_id<span class="op">=</span>req.customer_id,</span>
+<span id="cb2-95"><a href="#cb2-95" aria-hidden="true" tabindex="-1"></a>        probability<span class="op">=</span>proba,</span>
+<span id="cb2-96"><a href="#cb2-96" aria-hidden="true" tabindex="-1"></a>        model_version<span class="op">=</span>MODEL_VERSION,</span>
+<span id="cb2-97"><a href="#cb2-97" aria-hidden="true" tabindex="-1"></a>        request_id<span class="op">=</span><span class="bu">str</span>(uuid.uuid4()),</span>
+<span id="cb2-98"><a href="#cb2-98" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb2-99"><a href="#cb2-99" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-100"><a href="#cb2-100" aria-hidden="true" tabindex="-1"></a><span class="at">@app.get</span>(<span class="st">"/health"</span>)</span>
+<span id="cb2-101"><a href="#cb2-101" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> health() <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">str</span>]:</span>
+<span id="cb2-102"><a href="#cb2-102" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"status"</span>: <span class="st">"ok"</span> <span class="cf">if</span> MODEL <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="cf">else</span> <span class="st">"loading"</span>}</span>
+<span id="cb2-103"><a href="#cb2-103" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-104"><a href="#cb2-104" aria-hidden="true" tabindex="-1"></a><span class="at">@app.get</span>(<span class="st">"/ready"</span>)</span>
+<span id="cb2-105"><a href="#cb2-105" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ready() <span class="op">-&gt;</span> JSONResponse:</span>
+<span id="cb2-106"><a href="#cb2-106" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> MODEL <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb2-107"><a href="#cb2-107" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> JSONResponse({<span class="st">"ready"</span>: <span class="va">False</span>}, status_code<span class="op">=</span><span class="dv">503</span>)</span>
+<span id="cb2-108"><a href="#cb2-108" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> JSONResponse({<span class="st">"ready"</span>: <span class="va">True</span>, <span class="st">"model_version"</span>: MODEL_VERSION})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>This is still only ~90 lines, but it has the five things a production service needs: pinned model version, request validation, structured errors, Prometheus metrics, and separate <code>/health</code> (liveness) vs <code>/ready</code> (readiness) probes. Kubernetes uses these two differently — liveness restarts the pod, readiness takes it out of the load balancer.</p>
+</section>
+<section id="model-packaging-pick-the-interchange-format" class="level2">
+<h2 class="anchored" data-anchor-id="model-packaging-pick-the-interchange-format">Model packaging — pick the interchange format</h2>
+<p>The serialisation format decides what can load your model.</p>
+<ul>
+<li><strong>Native pickle / joblib.</strong> Simplest. Fragile across library versions. Acceptable if the same team controls both ends.</li>
+<li><strong>ONNX.</strong> Open Neural Network Exchange. A framework-agnostic computation graph plus weights. Export from PyTorch, scikit-learn (via <code>skl2onnx</code>), TensorFlow, XGBoost; load into ONNX Runtime, Triton, TensorRT, or JavaScript. Best for interop and for squeezing inference latency. Loses: custom Python layers that don’t have an ONNX op.</li>
+<li><strong>TorchScript</strong> (<code>torch.jit.trace</code> / <code>torch.jit.script</code>). PyTorch’s own serialised format; loadable without the training-time Python code. The standard when you want to drop Python at inference time but stay in the PyTorch ecosystem.</li>
+<li><strong>TensorFlow SavedModel.</strong> TF’s canonical. Loadable by TF Serving and Triton.</li>
+<li><strong>Hugging Face <code>save_pretrained</code> / <code>from_pretrained</code>.</strong> The convention for transformers. Underneath, it’s PyTorch or TF or safetensors plus a <code>config.json</code> plus a tokenizer directory. If you’re deploying LLMs or embedding models, this is the lingua franca.</li>
+<li><strong>safetensors.</strong> A pickle-free tensor container. Mandatory for untrusted-model loading; faster memmap-friendly reads. Hugging Face has moved to it as the default.</li>
+</ul>
+<p>The working rule: <strong>train in your framework of choice, export to ONNX or TorchScript for serving if latency or interop matters, else stay native.</strong> Don’t export prematurely — ONNX export is where “the model works in training but behaves differently at inference” bugs are born.</p>
+</section>
+<section id="containerisation-a-dockerfile-that-behaves" class="level2">
+<h2 class="anchored" data-anchor-id="containerisation-a-dockerfile-that-behaves">Containerisation — a Dockerfile that behaves</h2>
+<p>For CPU-only Python inference, the base image is ordinary:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Dockerfile — CPU inference</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.11-slim-bookworm@sha256:a1c2e3...</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># OS deps you actually need; nothing more</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">apt-get</span> update <span class="dt">\</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a> <span class="kw">&amp;&amp;</span> <span class="ex">apt-get</span> install <span class="at">-y</span> <span class="at">--no-install-recommends</span> tini=0.19.0-1 <span class="dt">\</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a> <span class="kw">&amp;&amp;</span> <span class="fu">rm</span> <span class="at">-rf</span> /var/lib/apt/lists/<span class="pp">*</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Layer caching: lockfile first, source last</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> requirements.lock .</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">pip</span> install <span class="at">--no-cache-dir</span> <span class="at">--require-hashes</span> <span class="at">-r</span> requirements.lock</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> serving/ serving/</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Non-root for defence in depth</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">useradd</span> <span class="at">--system</span> <span class="at">--no-create-home</span> serve</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="kw">USER</span> serve</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="kw">ENV</span> PYTHONDONTWRITEBYTECODE=1 <span class="op">\</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>    PYTHONUNBUFFERED=1 <span class="op">\</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>    UVICORN_WORKERS=2</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="kw">EXPOSE</span> 8000</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="kw">ENTRYPOINT</span> [<span class="st">"/usr/bin/tini"</span>, <span class="st">"--"</span>]</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"uvicorn"</span>, <span class="st">"serving.app:app"</span>, <span class="st">"--host"</span>, <span class="st">"0.0.0.0"</span>, <span class="st">"--port"</span>, <span class="st">"8000"</span>, <span class="op">\</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>     <span class="st">"--workers"</span>, <span class="st">"2"</span>, <span class="st">"--access-log"</span>, <span class="st">"--log-config"</span>, <span class="st">"serving/log_config.json"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Three things that are easy to get wrong:</p>
+<ul>
+<li><strong>Ordering.</strong> Copy the lockfile and install <em>before</em> copying source. Then a code-only change doesn’t invalidate the install layer. Build time drops from minutes to seconds.</li>
+<li><strong>Runtime image size.</strong> <code>-slim</code> trims ~800 MB. Multi-stage builds trim more when you have build-time compilers (gcc, CUDA toolkit) that aren’t needed at run time:</li>
+</ul>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Multi-stage build</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.11-bookworm <span class="kw">AS</span> builder</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /build</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">pip</span> install <span class="at">--no-cache-dir</span> uv==0.4.27</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> requirements.lock .</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">uv</span> pip install <span class="at">--no-cache-dir</span> <span class="at">--target</span><span class="op">=</span>/install <span class="at">-r</span> requirements.lock</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.11-slim-bookworm@sha256:a1c2e3...</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> <span class="op">--from=builder</span> /install /usr/local/lib/python3.11/site-packages</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> serving/ /app/serving</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"uvicorn"</span>, <span class="st">"serving.app:app"</span>, <span class="st">"--host"</span>, <span class="st">"0.0.0.0"</span>, <span class="st">"--port"</span>, <span class="st">"8000"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ul>
+<li><strong>GPU.</strong> Use <code>nvidia/cuda</code> as base. Run with the NVIDIA Container Toolkit on the host. Pin the CUDA minor version to what your wheels need.</li>
+</ul>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Dockerfile — GPU inference</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> nvidia/cuda:12.1.0-cudnn8-runtime-ubuntu22.04</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">apt-get</span> update <span class="dt">\</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a> <span class="kw">&amp;&amp;</span> <span class="ex">apt-get</span> install <span class="at">-y</span> <span class="at">--no-install-recommends</span> python3.11 python3-pip tini <span class="dt">\</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a> <span class="kw">&amp;&amp;</span> <span class="fu">rm</span> <span class="at">-rf</span> /var/lib/apt/lists/<span class="pp">*</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co"># ... same layer pattern as above, with torch==2.3.0+cu121</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="infrastructure-where-this-runs" class="level2">
+<h2 class="anchored" data-anchor-id="infrastructure-where-this-runs">Infrastructure — where this runs</h2>
+<p>Three layers to pick. The decisions interact, but here are the defaults.</p>
+<p><strong>Serving process.</strong> Uvicorn under Gunicorn (Python ASGI) or <code>uvicorn --workers N</code> directly for single-image Python. For multi-model Python with batching, Ray Serve. For GPU with dynamic batching across models, Triton.</p>
+<p><strong>Scheduler / autoscaler.</strong> On Kubernetes, the Horizontal Pod Autoscaler (HPA) scales replicas on CPU, memory, or custom metrics (via KEDA for queue depth, Prometheus query results, etc.). Vertical Pod Autoscaler (VPA) tunes per-pod resources. For GPU, autoscale on GPU utilisation or on queued-request age, not CPU — a GPU pod under heavy load has a CPU load that looks idle.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># k8s/hpa.yaml</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="fu">apiVersion</span><span class="kw">:</span><span class="at"> autoscaling/v2</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="fu">kind</span><span class="kw">:</span><span class="at"> HorizontalPodAutoscaler</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="fu">metadata</span><span class="kw">:</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">name</span><span class="kw">:</span><span class="at"> credit-scoring</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">namespace</span><span class="kw">:</span><span class="at"> ml-serving</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="fu">spec</span><span class="kw">:</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">scaleTargetRef</span><span class="kw">:</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">apiVersion</span><span class="kw">:</span><span class="at"> apps/v1</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">kind</span><span class="kw">:</span><span class="at"> Deployment</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">name</span><span class="kw">:</span><span class="at"> credit-scoring</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">minReplicas</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="co">                    # minimum for availability across AZs</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">maxReplicas</span><span class="kw">:</span><span class="at"> </span><span class="dv">30</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">metrics</span><span class="kw">:</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">type</span><span class="kw">:</span><span class="at"> Resource</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">resource</span><span class="kw">:</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">name</span><span class="kw">:</span><span class="at"> cpu</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">target</span><span class="kw">:</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">type</span><span class="kw">:</span><span class="at"> Utilization</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">averageUtilization</span><span class="kw">:</span><span class="at"> </span><span class="dv">70</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">type</span><span class="kw">:</span><span class="at"> Pods</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">pods</span><span class="kw">:</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">metric</span><span class="kw">:</span></span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">name</span><span class="kw">:</span><span class="at"> predict_latency_p95_seconds</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">target</span><span class="kw">:</span></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">type</span><span class="kw">:</span><span class="at"> AverageValue</span></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">averageValue</span><span class="kw">:</span><span class="at"> </span><span class="st">"0.1"</span><span class="co">       # scale out if p95 &gt; 100 ms</span></span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">behavior</span><span class="kw">:</span></span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">scaleDown</span><span class="kw">:</span></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">stabilizationWindowSeconds</span><span class="kw">:</span><span class="at"> </span><span class="dv">300</span><span class="co">    # don't flap</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Platform.</strong> The options, with rough ranges:</p>
+<ul>
+<li><strong>Serverless (AWS Lambda, Cloud Run).</strong> Only if the model is small enough to fit in the memory/package limits (Lambda: 10 GB layer, 15 min timeout; Cloud Run: 32 GiB RAM, 60-min request). No GPU. Cheap for bursty, low-QPS traffic; expensive once sustained.</li>
+<li><strong>Dedicated Kubernetes pool with HPA.</strong> The default for steady real-time traffic. Mix CPU and GPU node pools; use taints + tolerations to pin GPU workloads.</li>
+<li><strong>Dedicated GPU pool with request-level routing.</strong> When inference latency is the product (e.g., LLM inference). Use Triton or vLLM/SGLang/TensorRT-LLM; consider per-instance affinity so you don’t pay the KV-cache warm-up on every request.</li>
+</ul>
+</section>
+<section id="release-strategies-rolling-out-a-new-model" class="level2">
+<h2 class="anchored" data-anchor-id="release-strategies-rolling-out-a-new-model">Release strategies — rolling out a new model</h2>
+<p>Four patterns, each right under different conditions.</p>
+<p><strong>Blue-green.</strong> Stand up v2 completely in parallel; cut traffic over 0 → 100% atomically; keep v1 warm for instant rollback. Right when: you can afford double capacity for a short window, and you need an atomic switch for compliance or because a schema change makes mixed traffic impossible.</p>
+<p><strong>Canary.</strong> Route a small fraction (1%, 5%, 10%, 25%, 50%, 100%) of production traffic to v2; monitor the live metrics at each step; promote or roll back. Right when: the model is a behavioural change you can measure quickly from live signals (latency, error rate, immediate-feedback metrics like click-through).</p>
+<div class="cell" data-layout-align="default">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode default code-with-copy"><code class="sourceCode default"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>flowchart LR</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    LB[Load balancer] --&gt; |95%| V1[Model v1]</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    LB --&gt; |5%| V2[Model v2 canary]</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    V1 --&gt; M[Metrics + logs]</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    V2 --&gt; M</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p><strong>Shadow / mirror.</strong> Send every production request to v2 <em>in parallel</em> with v1; return v1’s answer to the user; log v2’s prediction for offline comparison. Zero user impact. Right when: v2’s behaviour change is subtle and needs offline analysis, or when you need to compare on real production traffic before any user-facing rollout. Cost: double compute. Watch: feedback loops (if v2 writes to a store v1 reads, you break isolation).</p>
+<p><strong>A/B test.</strong> Statistically powered comparison — assign users (not requests) to arm A or B, measure a business metric with a predefined power analysis, decide on the predefined endpoint. Right when: the win criterion is a business metric (conversion, retention) not a serving metric, and the signal is small enough to need statistical discipline. Note: an A/B test is a canary with a predefined statistical stopping rule plus user-level randomisation. Treat it as a separate pattern because the governance (ethics review, randomisation seed registry, sample-size calculation) matters.</p>
+<p><strong>The default rule.</strong> Shadow during model development to validate behaviour. Canary into production. Promote only after monitoring budgets (latency, error, quality) stay within SLO for the dwell time (typically 24–72 hours). A/B test if the win is a business metric and the sample size justifies it.</p>
+</section>
+<section id="feature-stores-the-hardest-bug-class-in-one-subsystem" class="level2">
+<h2 class="anchored" data-anchor-id="feature-stores-the-hardest-bug-class-in-one-subsystem">Feature stores — the hardest bug class in one subsystem</h2>
+<p>The two canonical open-source feature stores: <strong>Feast</strong> (open source, works against Redis / DynamoDB / BigQuery / Snowflake for serving and offline stores) and <strong>Tecton</strong> (commercial, feature-engineering + feature-store in one). Databricks Feature Store and Vertex AI Feature Store are the cloud-native equivalents.</p>
+<p>A feature store solves two problems that cause most “model works offline, misbehaves online” incidents:</p>
+<p><strong>Point-in-time correctness.</strong> When training, you need the feature values <em>as of</em> each training example’s timestamp — not as they are now. “Customer tenure” on 2024-06-01 is different from “customer tenure” on 2024-11-15. If training uses a <code>JOIN</code> without a time filter you leak future information; the model looks great offline and craters online. Feature stores provide a <code>get_historical_features(entity_df, features, timestamp_column)</code> call that does this correctly.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Feast — correct point-in-time join</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> feast <span class="im">import</span> FeatureStore</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>store <span class="op">=</span> FeatureStore(repo_path<span class="op">=</span><span class="st">"feature_repo/"</span>)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>entity_df <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"customer_id"</span>: [<span class="st">"CUST-00000001"</span>, <span class="st">"CUST-00000002"</span>],</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"event_timestamp"</span>: pd.to_datetime([<span class="st">"2024-06-01"</span>, <span class="st">"2024-07-15"</span>]),</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>training_df <span class="op">=</span> store.get_historical_features(</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    entity_df<span class="op">=</span>entity_df,</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    features<span class="op">=</span>[</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>        <span class="st">"customer_profile:tenure_months"</span>,</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>        <span class="st">"customer_profile:credit_score"</span>,</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>        <span class="st">"transactions_30d:n_transactions"</span>,</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>        <span class="st">"transactions_30d:total_amount"</span>,</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>).to_df()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Training–serving skew.</strong> The same transformation code must compute the same value at training time (batch, from historical logs) and at serving time (online, from the latest state). If your training pipeline computes <code>tenure_months = (now - signup_date).days // 30</code> and your serving path computes <code>tenure_months = request.account_info.tenure</code>, they will diverge — maybe always, maybe only on edge cases. Feature stores enforce a single transformation definition reused on both paths.</p>
+<p>If you don’t use a feature store, be ruthless about writing one function and calling it from both the training DAG and the serving path. Any divergence, no matter how small it looks, becomes a production incident eventually.</p>
+</section>
+<section id="deployment-bugs-youll-actually-meet" class="level2">
+<h2 class="anchored" data-anchor-id="deployment-bugs-youll-actually-meet">Deployment bugs you’ll actually meet</h2>
+<p>The three that catch every team at least once. Learn to recognise them.</p>
+<p><strong>1. Training/serving feature skew.</strong> The model predicts well offline, badly online. Diagnostic: log a sample of features at serving time, replay through the training preprocessing, compare. Expect to find: a scaler fitted on training data not applied online; a one-hot encoder with a different category set; a date computed in local time vs UTC; a categorical with a different “unknown” sentinel.</p>
+<p><strong>2. A feature used in training that doesn’t exist at inference.</strong> A feature like <code>days_since_label</code> is trivially present in training (because you have the label) and impossible online (because you don’t). The pipeline accidentally includes it, the model relies on it, offline metrics are great, online metrics are chance. Diagnostic: enumerate every feature column at training time; verify each one can be computed from request + state <em>without</em> seeing the label. Prevention: a <code>test_feature_availability_at_serving_time()</code> test.</p>
+<p><strong>3. Model-file / git-SHA mismatch.</strong> The container runs <code>model.pkl</code>. <code>model.pkl</code> was uploaded last Thursday. The training code that produced it was on branch <code>experiment-new-loss</code> which was never merged. Nobody knows this because the container’s <code>MODEL_GIT_SHA</code> was set to whatever was on <code>main</code> at build time. Diagnostic: embed the training run’s actual git SHA + MLflow run ID in the model-registry metadata; refuse to deploy unless the metadata matches the container’s embedded SHA. Prevention: the model registry is the source of truth, not the artifact file.</p>
+<p><strong>4. Cold-start latency on first request.</strong> First prediction takes 8 seconds; subsequent ones take 40 ms. The model’s loaded lazily on first use, or a GPU kernel compiles just-in-time. Diagnostic: a synthetic warm-up request in the <code>/ready</code> handler that forces a full forward pass; readiness returns <code>true</code> only after warm-up completes.</p>
+<p><strong>5. Autoscaler scales on the wrong signal.</strong> GPU utilisation is 95%, CPU is 10%, HPA sees CPU and doesn’t scale out. Request queue backs up. p99 latency climbs. Fix: HPA on a custom metric (queue depth, p95 latency, in-flight requests) exposed via Prometheus Adapter.</p>
+<p><strong>6. Unbounded request payloads.</strong> A batch endpoint accepts <code>list[Features]</code> with no cap. A client sends 10 000 rows in one request; the worker blocks; health checks miss; Kubernetes kills the pod; retries from the client amplify. Fix: enforce <code>max_items</code> in Pydantic; return 413 Payload Too Large explicitly.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li><strong>Sculley, D. et al.</strong> “Hidden Technical Debt in Machine Learning Systems.” <em>NeurIPS 2015</em>. <a href="https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html" class="uri">https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html</a>. Section on <em>training/serving skew</em> names the deployment failure mode a decade before feature stores productised the fix.</li>
+<li><strong>Breck, Eric et al.</strong> “The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction.” <em>IEEE BigData 2017</em>. <a href="https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/" class="uri">https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/</a>. The Infrastructure Tests subsection enumerates the deployment-time checks every team should automate.</li>
+<li><strong>Huyen, Chip.</strong> <em>Designing Machine Learning Systems</em>. O’Reilly, 2022. Chapter 7 (Model Deployment and Prediction Service) and Chapter 10 (Infrastructure and Tooling) cover the batch/online decision and the serving stack in depth.</li>
+<li><strong>Kleppmann, Martin.</strong> <em>Designing Data-Intensive Applications</em>. O’Reilly, 2017. Chapters 1–3 on reliable services; indispensable background for the SLO discussion in <a href="../lectures/05-monitoring-reliability.html">Lecture 5</a>.</li>
+<li><strong>Beyer, Betsy et al.&nbsp;(eds.)</strong> <em>Site Reliability Engineering</em>. O’Reilly, 2016. Chapter 3 (Embracing Risk) and Chapter 4 (Service Level Objectives). Free: <a href="https://sre.google/sre-book/table-of-contents/" class="uri">https://sre.google/sre-book/table-of-contents/</a>.</li>
+<li><strong>FastAPI docs.</strong> <a href="https://fastapi.tiangolo.com/" class="uri">https://fastapi.tiangolo.com/</a>. Especially the sections on dependency injection and request validation.</li>
+<li><strong>Ray Serve docs.</strong> <a href="https://docs.ray.io/en/latest/serve/index.html" class="uri">https://docs.ray.io/en/latest/serve/index.html</a>. The deployment-composition and batching sections are the two places it earns its keep.</li>
+<li><strong>NVIDIA Triton docs.</strong> <a href="https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/index.html" class="uri">https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/index.html</a>. Dynamic batching and model ensembles.</li>
+<li><strong>BentoML docs.</strong> <a href="https://docs.bentoml.com/" class="uri">https://docs.bentoml.com/</a>.</li>
+<li><strong>Seldon Core docs.</strong> <a href="https://docs.seldon.io/projects/seldon-core/en/stable/" class="uri">https://docs.seldon.io/projects/seldon-core/en/stable/</a>.</li>
+<li><strong>KServe docs.</strong> <a href="https://kserve.github.io/website/latest/" class="uri">https://kserve.github.io/website/latest/</a>.</li>
+<li><strong>Kubernetes HPA docs.</strong> <a href="https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/" class="uri">https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/</a>.</li>
+<li><strong>Feast docs.</strong> <a href="https://docs.feast.dev/" class="uri">https://docs.feast.dev/</a>.</li>
+<li><strong>ONNX docs.</strong> <a href="https://onnx.ai/" class="uri">https://onnx.ai/</a>.</li>
 </ul>
 </section>
 <section id="next" class="level2">
 <h2 class="anchored" data-anchor-id="next">Next</h2>
-<p>→ <a href="../lectures/05-monitoring-reliability.html">Lecture 5 · Monitoring and reliability</a></p>
+<p>→ <a href="../lectures/05-monitoring-reliability.html">Lecture 5 · Monitoring and reliability</a> — the endpoint runs; now keep it running and keep it accurate. SLIs, SLOs, error budgets, drift detection, and the first three things to check when metrics drop.</p>
 
 
 <!-- -->
@@ -1213,80 +1604,413 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "4 · Deployment"</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "From .pkl to a running endpoint, with the trade-offs named"</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">### Status</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>Draft outline — full content to follow.</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="fu">## Three deployment patterns</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Pattern <span class="pp">|</span> Latency <span class="pp">|</span> Example <span class="pp">|</span></span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Real-time API** <span class="pp">|</span> ~10–100 ms <span class="pp">|</span> Credit scoring at loan-application time <span class="pp">|</span></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Batch** <span class="pp">|</span> Seconds to hours <span class="pp">|</span> Nightly fraud scoring of yesterday's transactions <span class="pp">|</span></span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Embedded** <span class="pp">|</span> Microseconds <span class="pp">|</span> On-device recommendations in a mobile app <span class="pp">|</span></span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>Choose based on who consumes the predictions and how fast. Latency requirements drive everything else.</span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="fu">## Real-time with FastAPI (sketch)</span></span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="co"># serve.py</span></span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastapi <span class="im">import</span> FastAPI</span>
-<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pydantic <span class="im">import</span> BaseModel</span>
-<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> joblib</span>
-<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> FastAPI()</span>
-<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> joblib.load(<span class="st">"model.pkl"</span>)</span>
-<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> PredictRequest(BaseModel):</span>
-<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a>    features: <span class="bu">list</span>[<span class="bu">float</span>]</span>
-<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a><span class="at">@app.post</span>(<span class="st">"/predict"</span>)</span>
-<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> predict(req: PredictRequest) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
-<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.array(req.features).reshape(<span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>)</span>
-<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>    proba <span class="op">=</span> <span class="bu">float</span>(model.predict_proba(x)[<span class="dv">0</span>, <span class="dv">1</span>])</span>
-<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"probability"</span>: proba, <span class="st">"model_version"</span>: <span class="st">"credit-v2.3"</span>}</span>
-<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a>Add: authentication, input validation, timeout, rate limiting, logging. In production the above is a 10-line toy; the serving layer is often 10× the original model code.</span>
-<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a><span class="fu">## Containerising</span></span>
-<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a><span class="in">```dockerfile</span></span>
-<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a><span class="in"># Dockerfile</span></span>
-<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a><span class="in">FROM python:3.11-slim</span></span>
-<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a><span class="in">WORKDIR /app</span></span>
-<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a><span class="in">COPY requirements.txt .</span></span>
-<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a><span class="in">RUN pip install --no-cache-dir -r requirements.txt</span></span>
-<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a><span class="in">COPY serve.py model.pkl .</span></span>
-<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a><span class="in">CMD ["uvicorn", "serve:app", "--host", "0.0.0.0", "--port", "8000"]</span></span>
-<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a>Build and run:</span>
-<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a><span class="in">```bash</span></span>
-<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> build <span class="at">-t</span> credit-model:v2.3 .</span>
-<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">-p</span> 8000:8000 credit-model:v2.3</span>
-<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a><span class="fu">## What production-grade serving adds</span></span>
-<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Multiple versions behind a proxy** (shadow traffic, canary release, A/B).</span>
-<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Model cache / warm-up** to avoid cold-start.</span>
-<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Batch inference** fallback for high throughput.</span>
-<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Observability** — tracing, structured logs with request ID.</span>
-<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Hardware acceleration** (ONNX Runtime, TorchServe, Triton).</span>
-<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
-<span id="cb4-73"><a href="#cb4-73" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-74"><a href="#cb4-74" aria-hidden="true" tabindex="-1"></a>→ <span class="co">[</span><span class="ot">Lecture 5 · Monitoring and reliability</span><span class="co">](05-monitoring-reliability.qmd)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "4 · Deployment"</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "From a registered artifact to a running endpoint — with the trade-offs named"</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="an">description:</span><span class="co"> "Batch vs real-time serving, serving-framework choice, model packaging, containerisation for ML, release strategies (canary, shadow, blue-green, A/B), feature stores, and the deployment bugs you'll actually meet."</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="fu">## What you'll get from this lecture</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>By the end of this page you'll be able to:</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Decide between batch and real-time serving on the first-principles axes: latency SLO, cost, feature freshness, and infra load.</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Pick a serving framework — FastAPI, Ray Serve, Triton, BentoML, Seldon, KServe — against your team's constraints rather than from a Twitter poll.</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Write a production Dockerfile for an ML model with GPU support, layer caching, and a sane runtime size.</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Roll out a new model version with shadow, canary, A/B, or blue-green — and know which one is right.</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Diagnose the three deployment bugs that catch every team at least once: training/serving skew, missing-feature-at-inference, and model-version mismatch.</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="fu">## Batch vs real-time — the first decision</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>Everything downstream flows from one question: **does the consumer need the prediction within the time budget of a user interaction, or can it tolerate hours?**</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Axis <span class="pp">|</span> Batch <span class="pp">|</span> Real-time <span class="pp">|</span></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Latency** <span class="pp">|</span> Minutes to hours <span class="pp">|</span> ~1–200 ms per request <span class="pp">|</span></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Throughput** <span class="pp">|</span> Millions of rows per job <span class="pp">|</span> 10–10 000 QPS per replica <span class="pp">|</span></span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Cost** <span class="pp">|</span> Low (burst compute, release) <span class="pp">|</span> High (always-on, headroom) <span class="pp">|</span></span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Feature freshness** <span class="pp">|</span> As fresh as the batch cadence <span class="pp">|</span> Up to the millisecond if features are online <span class="pp">|</span></span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Infra complexity** <span class="pp">|</span> A scheduled job + a warehouse <span class="pp">|</span> Load balancer, autoscaler, health checks, monitoring <span class="pp">|</span></span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Rollback** <span class="pp">|</span> Rerun the job <span class="pp">|</span> Redeploy; traffic shift <span class="pp">|</span></span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Example** <span class="pp">|</span> Nightly churn scoring; weekly recommendation refresh; fraud scoring of yesterday's transactions <span class="pp">|</span> Credit decision at loan application; ad click prediction; recommender in a product feed <span class="pp">|</span></span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>**When batch wins.** Predictions are consumed from a table, not a request path. The decision window is "by morning," not "by the next click." Freshness lag of hours is acceptable. The serving-infra you need collapses to a cron and a table.</span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a>**When real-time wins.** The prediction is on the critical path of a user interaction. Features depend on the request itself (the current session, a just-submitted form). A stale prediction is worse than a slightly less accurate fresh one.</span>
+<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a>**When you want both: the hybrid.** Precompute heavy candidates offline (batch); rerank lightly online (real-time). This is the standard pattern for recommendations at scale — most of the cost is in generating the top-1000 candidates per user nightly; the user-facing path ranks 1000 → 10 in 15 ms. YouTube, Netflix, and every large-scale recommender you've used runs on this shape.</span>
+<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a><span class="in">```{mermaid}</span></span>
+<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a>flowchart LR</span>
+<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a>    subgraph Offline</span>
+<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a>        B[Batch candidate generator] --&gt; C[(Candidate table per user)]</span>
+<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a>    subgraph Online</span>
+<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a>        U[User request] --&gt; R[Reranker + context features]</span>
+<span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a>        C -.-&gt; R</span>
+<span id="cb9-47"><a href="#cb9-47" aria-hidden="true" tabindex="-1"></a>        R --&gt; Resp[Top<span class="dv">-10</span> response]</span>
+<span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a>    end</span>
+<span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-51"><a href="#cb9-51" aria-hidden="true" tabindex="-1"></a><span class="fu">## Serving frameworks — picking one</span></span>
+<span id="cb9-52"><a href="#cb9-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-53"><a href="#cb9-53" aria-hidden="true" tabindex="-1"></a>Six real options. The decision axes are: language, scaling model, GPU support, framework interop, and operational weight.</span>
+<span id="cb9-54"><a href="#cb9-54" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-55"><a href="#cb9-55" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Framework <span class="pp">|</span> Written in <span class="pp">|</span> Best for <span class="pp">|</span> Weakness <span class="pp">|</span></span>
+<span id="cb9-56"><a href="#cb9-56" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|---|</span></span>
+<span id="cb9-57"><a href="#cb9-57" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **FastAPI** (bare) <span class="pp">|</span> Python + Starlette <span class="pp">|</span> A single-model service you own fully; low ceremony <span class="pp">|</span> You build autoscaling, batching, GPU scheduling yourself <span class="pp">|</span></span>
+<span id="cb9-58"><a href="#cb9-58" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Ray Serve** <span class="pp">|</span> Python on Ray <span class="pp">|</span> Python-native horizontal scaling, model composition, request batching, fractional-GPU scheduling <span class="pp">|</span> Introduces Ray as a dependency; another cluster to run <span class="pp">|</span></span>
+<span id="cb9-59"><a href="#cb9-59" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **NVIDIA Triton** <span class="pp">|</span> C++ with Python/ONNX/TF/PyTorch backends <span class="pp">|</span> GPU-heavy workloads, multiple models per GPU, dynamic batching, ensemble pipelines <span class="pp">|</span> C++ server, more ops surface, best when GPU utilisation matters <span class="pp">|</span></span>
+<span id="cb9-60"><a href="#cb9-60" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **BentoML** <span class="pp">|</span> Python <span class="pp">|</span> Packaging-first — treat a model + runtime as a shippable "Bento"; good CI/CD story <span class="pp">|</span> Opinionated; some leakage between build-time and run-time abstractions <span class="pp">|</span></span>
+<span id="cb9-61"><a href="#cb9-61" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **TorchServe** <span class="pp">|</span> Java + Python workers <span class="pp">|</span> PyTorch-first shops; built-in model versioning <span class="pp">|</span> Less active than Ray Serve / Triton; limited framework interop <span class="pp">|</span></span>
+<span id="cb9-62"><a href="#cb9-62" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Seldon Core** <span class="pp">|</span> Kubernetes operator (Go) <span class="pp">|</span> Kubernetes-native serving with graphs of models, explainers, routers <span class="pp">|</span> Only if you're already on Kubernetes; heavy if not <span class="pp">|</span></span>
+<span id="cb9-63"><a href="#cb9-63" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **KServe** <span class="pp">|</span> Kubernetes operator (Go) <span class="pp">|</span> Same niche as Seldon; tighter CNCF alignment; serverless autoscaling via Knative <span class="pp">|</span> Same caveats as Seldon <span class="pp">|</span></span>
+<span id="cb9-64"><a href="#cb9-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-65"><a href="#cb9-65" aria-hidden="true" tabindex="-1"></a>**Defaults, by situation:**</span>
+<span id="cb9-66"><a href="#cb9-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-67"><a href="#cb9-67" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>One model, Python shop, modest load (&lt; 100 QPS per replica, CPU-fine): **FastAPI**. The simplest thing that could work.</span>
+<span id="cb9-68"><a href="#cb9-68" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Multi-model, Python, GPU, want batching and composition without leaving Python: **Ray Serve**.</span>
+<span id="cb9-69"><a href="#cb9-69" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>GPU utilisation is the bottleneck, multiple models per GPU, heavy batching: **Triton**.</span>
+<span id="cb9-70"><a href="#cb9-70" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Already on Kubernetes with a platform team: **KServe** (or Seldon).</span>
+<span id="cb9-71"><a href="#cb9-71" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The model moves across environments a lot and packaging is the main pain: **BentoML**.</span>
+<span id="cb9-72"><a href="#cb9-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-73"><a href="#cb9-73" aria-hidden="true" tabindex="-1"></a>A FastAPI baseline — the production version, not the toy:</span>
+<span id="cb9-74"><a href="#cb9-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-75"><a href="#cb9-75" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb9-76"><a href="#cb9-76" aria-hidden="true" tabindex="-1"></a><span class="co"># serving/app.py</span></span>
+<span id="cb9-77"><a href="#cb9-77" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> __future__ <span class="im">import</span> annotations</span>
+<span id="cb9-78"><a href="#cb9-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-79"><a href="#cb9-79" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
+<span id="cb9-80"><a href="#cb9-80" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> uuid</span>
+<span id="cb9-81"><a href="#cb9-81" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> contextlib <span class="im">import</span> asynccontextmanager</span>
+<span id="cb9-82"><a href="#cb9-82" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> typing <span class="im">import</span> Annotated</span>
+<span id="cb9-83"><a href="#cb9-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-84"><a href="#cb9-84" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> mlflow.pyfunc</span>
+<span id="cb9-85"><a href="#cb9-85" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb9-86"><a href="#cb9-86" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastapi <span class="im">import</span> Depends, FastAPI, Header, HTTPException, Request</span>
+<span id="cb9-87"><a href="#cb9-87" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastapi.responses <span class="im">import</span> JSONResponse</span>
+<span id="cb9-88"><a href="#cb9-88" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pydantic <span class="im">import</span> BaseModel, Field, field_validator</span>
+<span id="cb9-89"><a href="#cb9-89" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> prometheus_client <span class="im">import</span> Counter, Histogram, make_asgi_app</span>
+<span id="cb9-90"><a href="#cb9-90" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.middleware.base <span class="im">import</span> BaseHTTPMiddleware</span>
+<span id="cb9-91"><a href="#cb9-91" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-92"><a href="#cb9-92" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- metrics ------------------------------------------------------------</span></span>
+<span id="cb9-93"><a href="#cb9-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-94"><a href="#cb9-94" aria-hidden="true" tabindex="-1"></a>REQ_COUNT <span class="op">=</span> Counter(<span class="st">"predict_requests_total"</span>, <span class="st">"Total requests"</span>, [<span class="st">"status"</span>])</span>
+<span id="cb9-95"><a href="#cb9-95" aria-hidden="true" tabindex="-1"></a>REQ_LATENCY <span class="op">=</span> Histogram(</span>
+<span id="cb9-96"><a href="#cb9-96" aria-hidden="true" tabindex="-1"></a>    <span class="st">"predict_latency_seconds"</span>,</span>
+<span id="cb9-97"><a href="#cb9-97" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Prediction latency"</span>,</span>
+<span id="cb9-98"><a href="#cb9-98" aria-hidden="true" tabindex="-1"></a>    buckets<span class="op">=</span>(<span class="fl">0.005</span>, <span class="fl">0.01</span>, <span class="fl">0.025</span>, <span class="fl">0.05</span>, <span class="fl">0.1</span>, <span class="fl">0.25</span>, <span class="fl">0.5</span>, <span class="fl">1.0</span>, <span class="fl">2.5</span>),</span>
+<span id="cb9-99"><a href="#cb9-99" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-100"><a href="#cb9-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-101"><a href="#cb9-101" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- model lifecycle ----------------------------------------------------</span></span>
+<span id="cb9-102"><a href="#cb9-102" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-103"><a href="#cb9-103" aria-hidden="true" tabindex="-1"></a>MODEL: mlflow.pyfunc.PyFuncModel <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span></span>
+<span id="cb9-104"><a href="#cb9-104" aria-hidden="true" tabindex="-1"></a>MODEL_VERSION <span class="op">=</span> <span class="st">"credit-default@v2.3"</span>      <span class="co"># pin, don't float</span></span>
+<span id="cb9-105"><a href="#cb9-105" aria-hidden="true" tabindex="-1"></a>MODEL_GIT_SHA <span class="op">=</span> <span class="st">"7f3e2a1"</span>                  <span class="co"># stamped at build time</span></span>
+<span id="cb9-106"><a href="#cb9-106" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-107"><a href="#cb9-107" aria-hidden="true" tabindex="-1"></a><span class="at">@asynccontextmanager</span></span>
+<span id="cb9-108"><a href="#cb9-108" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> lifespan(app: FastAPI):</span>
+<span id="cb9-109"><a href="#cb9-109" aria-hidden="true" tabindex="-1"></a>    <span class="kw">global</span> MODEL</span>
+<span id="cb9-110"><a href="#cb9-110" aria-hidden="true" tabindex="-1"></a>    MODEL <span class="op">=</span> mlflow.pyfunc.load_model(<span class="ss">f"models:/credit-default/Production"</span>)</span>
+<span id="cb9-111"><a href="#cb9-111" aria-hidden="true" tabindex="-1"></a>    <span class="cf">yield</span></span>
+<span id="cb9-112"><a href="#cb9-112" aria-hidden="true" tabindex="-1"></a>    MODEL <span class="op">=</span> <span class="va">None</span></span>
+<span id="cb9-113"><a href="#cb9-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-114"><a href="#cb9-114" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> FastAPI(lifespan<span class="op">=</span>lifespan, title<span class="op">=</span><span class="st">"credit-scoring"</span>, version<span class="op">=</span>MODEL_VERSION)</span>
+<span id="cb9-115"><a href="#cb9-115" aria-hidden="true" tabindex="-1"></a>app.mount(<span class="st">"/metrics"</span>, make_asgi_app())</span>
+<span id="cb9-116"><a href="#cb9-116" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-117"><a href="#cb9-117" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- schema -------------------------------------------------------------</span></span>
+<span id="cb9-118"><a href="#cb9-118" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-119"><a href="#cb9-119" aria-hidden="true" tabindex="-1"></a>FEATURE_NAMES <span class="op">=</span> (</span>
+<span id="cb9-120"><a href="#cb9-120" aria-hidden="true" tabindex="-1"></a>    <span class="st">"age"</span>, <span class="st">"tenure_months"</span>, <span class="st">"credit_score"</span>, <span class="st">"income_bracket_enc"</span>,</span>
+<span id="cb9-121"><a href="#cb9-121" aria-hidden="true" tabindex="-1"></a>    <span class="st">"n_products"</span>, <span class="st">"months_since_last_default"</span>,</span>
+<span id="cb9-122"><a href="#cb9-122" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-123"><a href="#cb9-123" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-124"><a href="#cb9-124" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> PredictRequest(BaseModel):</span>
+<span id="cb9-125"><a href="#cb9-125" aria-hidden="true" tabindex="-1"></a>    customer_id: <span class="bu">str</span> <span class="op">=</span> Field(pattern<span class="op">=</span><span class="vs">r"</span><span class="dv">^</span><span class="vs">CUST-</span><span class="dv">\d</span><span class="op">{8}</span><span class="dv">$</span><span class="vs">"</span>)</span>
+<span id="cb9-126"><a href="#cb9-126" aria-hidden="true" tabindex="-1"></a>    features: <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">float</span>]</span>
+<span id="cb9-127"><a href="#cb9-127" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-128"><a href="#cb9-128" aria-hidden="true" tabindex="-1"></a>    <span class="at">@field_validator</span>(<span class="st">"features"</span>)</span>
+<span id="cb9-129"><a href="#cb9-129" aria-hidden="true" tabindex="-1"></a>    <span class="at">@classmethod</span></span>
+<span id="cb9-130"><a href="#cb9-130" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> required_features_present(cls, v: <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">float</span>]) <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">float</span>]:</span>
+<span id="cb9-131"><a href="#cb9-131" aria-hidden="true" tabindex="-1"></a>        missing <span class="op">=</span> <span class="bu">set</span>(FEATURE_NAMES) <span class="op">-</span> v.keys()</span>
+<span id="cb9-132"><a href="#cb9-132" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> missing:</span>
+<span id="cb9-133"><a href="#cb9-133" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"missing features: </span><span class="sc">{</span><span class="bu">sorted</span>(missing)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb9-134"><a href="#cb9-134" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> v</span>
+<span id="cb9-135"><a href="#cb9-135" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-136"><a href="#cb9-136" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> PredictResponse(BaseModel):</span>
+<span id="cb9-137"><a href="#cb9-137" aria-hidden="true" tabindex="-1"></a>    customer_id: <span class="bu">str</span></span>
+<span id="cb9-138"><a href="#cb9-138" aria-hidden="true" tabindex="-1"></a>    probability: <span class="bu">float</span></span>
+<span id="cb9-139"><a href="#cb9-139" aria-hidden="true" tabindex="-1"></a>    model_version: <span class="bu">str</span></span>
+<span id="cb9-140"><a href="#cb9-140" aria-hidden="true" tabindex="-1"></a>    request_id: <span class="bu">str</span></span>
+<span id="cb9-141"><a href="#cb9-141" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-142"><a href="#cb9-142" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- middleware: structured logging + correlation IDs -------------------</span></span>
+<span id="cb9-143"><a href="#cb9-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-144"><a href="#cb9-144" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> RequestContextMiddleware(BaseHTTPMiddleware):</span>
+<span id="cb9-145"><a href="#cb9-145" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> dispatch(<span class="va">self</span>, request: Request, call_next):</span>
+<span id="cb9-146"><a href="#cb9-146" aria-hidden="true" tabindex="-1"></a>        request_id <span class="op">=</span> request.headers.get(<span class="st">"x-request-id"</span>) <span class="kw">or</span> <span class="bu">str</span>(uuid.uuid4())</span>
+<span id="cb9-147"><a href="#cb9-147" aria-hidden="true" tabindex="-1"></a>        start <span class="op">=</span> time.perf_counter()</span>
+<span id="cb9-148"><a href="#cb9-148" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb9-149"><a href="#cb9-149" aria-hidden="true" tabindex="-1"></a>            response <span class="op">=</span> <span class="cf">await</span> call_next(request)</span>
+<span id="cb9-150"><a href="#cb9-150" aria-hidden="true" tabindex="-1"></a>            REQ_COUNT.labels(status<span class="op">=</span><span class="bu">str</span>(response.status_code)).inc()</span>
+<span id="cb9-151"><a href="#cb9-151" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> response</span>
+<span id="cb9-152"><a href="#cb9-152" aria-hidden="true" tabindex="-1"></a>        <span class="cf">finally</span>:</span>
+<span id="cb9-153"><a href="#cb9-153" aria-hidden="true" tabindex="-1"></a>            REQ_LATENCY.observe(time.perf_counter() <span class="op">-</span> start)</span>
+<span id="cb9-154"><a href="#cb9-154" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-155"><a href="#cb9-155" aria-hidden="true" tabindex="-1"></a>app.add_middleware(RequestContextMiddleware)</span>
+<span id="cb9-156"><a href="#cb9-156" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-157"><a href="#cb9-157" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- endpoints ----------------------------------------------------------</span></span>
+<span id="cb9-158"><a href="#cb9-158" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-159"><a href="#cb9-159" aria-hidden="true" tabindex="-1"></a><span class="at">@app.post</span>(<span class="st">"/predict"</span>, response_model<span class="op">=</span>PredictResponse)</span>
+<span id="cb9-160"><a href="#cb9-160" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> predict(req: PredictRequest) <span class="op">-&gt;</span> PredictResponse:</span>
+<span id="cb9-161"><a href="#cb9-161" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> MODEL <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb9-162"><a href="#cb9-162" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> HTTPException(status_code<span class="op">=</span><span class="dv">503</span>, detail<span class="op">=</span><span class="st">"model not loaded"</span>)</span>
+<span id="cb9-163"><a href="#cb9-163" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.array([[req.features[n] <span class="cf">for</span> n <span class="kw">in</span> FEATURE_NAMES]], dtype<span class="op">=</span>np.float64)</span>
+<span id="cb9-164"><a href="#cb9-164" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb9-165"><a href="#cb9-165" aria-hidden="true" tabindex="-1"></a>        proba <span class="op">=</span> <span class="bu">float</span>(MODEL.predict(x)[<span class="dv">0</span>])</span>
+<span id="cb9-166"><a href="#cb9-166" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> e:</span>
+<span id="cb9-167"><a href="#cb9-167" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> HTTPException(status_code<span class="op">=</span><span class="dv">500</span>, detail<span class="op">=</span><span class="ss">f"inference error: </span><span class="sc">{</span>e<span class="sc">!s}</span><span class="ss">"</span>)</span>
+<span id="cb9-168"><a href="#cb9-168" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> PredictResponse(</span>
+<span id="cb9-169"><a href="#cb9-169" aria-hidden="true" tabindex="-1"></a>        customer_id<span class="op">=</span>req.customer_id,</span>
+<span id="cb9-170"><a href="#cb9-170" aria-hidden="true" tabindex="-1"></a>        probability<span class="op">=</span>proba,</span>
+<span id="cb9-171"><a href="#cb9-171" aria-hidden="true" tabindex="-1"></a>        model_version<span class="op">=</span>MODEL_VERSION,</span>
+<span id="cb9-172"><a href="#cb9-172" aria-hidden="true" tabindex="-1"></a>        request_id<span class="op">=</span><span class="bu">str</span>(uuid.uuid4()),</span>
+<span id="cb9-173"><a href="#cb9-173" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb9-174"><a href="#cb9-174" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-175"><a href="#cb9-175" aria-hidden="true" tabindex="-1"></a><span class="at">@app.get</span>(<span class="st">"/health"</span>)</span>
+<span id="cb9-176"><a href="#cb9-176" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> health() <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">str</span>]:</span>
+<span id="cb9-177"><a href="#cb9-177" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"status"</span>: <span class="st">"ok"</span> <span class="cf">if</span> MODEL <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="cf">else</span> <span class="st">"loading"</span>}</span>
+<span id="cb9-178"><a href="#cb9-178" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-179"><a href="#cb9-179" aria-hidden="true" tabindex="-1"></a><span class="at">@app.get</span>(<span class="st">"/ready"</span>)</span>
+<span id="cb9-180"><a href="#cb9-180" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ready() <span class="op">-&gt;</span> JSONResponse:</span>
+<span id="cb9-181"><a href="#cb9-181" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> MODEL <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb9-182"><a href="#cb9-182" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> JSONResponse({<span class="st">"ready"</span>: <span class="va">False</span>}, status_code<span class="op">=</span><span class="dv">503</span>)</span>
+<span id="cb9-183"><a href="#cb9-183" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> JSONResponse({<span class="st">"ready"</span>: <span class="va">True</span>, <span class="st">"model_version"</span>: MODEL_VERSION})</span>
+<span id="cb9-184"><a href="#cb9-184" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-185"><a href="#cb9-185" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-186"><a href="#cb9-186" aria-hidden="true" tabindex="-1"></a>This is still only ~90 lines, but it has the five things a production service needs: pinned model version, request validation, structured errors, Prometheus metrics, and separate <span class="in">`/health`</span> (liveness) vs <span class="in">`/ready`</span> (readiness) probes. Kubernetes uses these two differently — liveness restarts the pod, readiness takes it out of the load balancer.</span>
+<span id="cb9-187"><a href="#cb9-187" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-188"><a href="#cb9-188" aria-hidden="true" tabindex="-1"></a><span class="fu">## Model packaging — pick the interchange format</span></span>
+<span id="cb9-189"><a href="#cb9-189" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-190"><a href="#cb9-190" aria-hidden="true" tabindex="-1"></a>The serialisation format decides what can load your model.</span>
+<span id="cb9-191"><a href="#cb9-191" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-192"><a href="#cb9-192" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Native pickle / joblib.** Simplest. Fragile across library versions. Acceptable if the same team controls both ends.</span>
+<span id="cb9-193"><a href="#cb9-193" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**ONNX.** Open Neural Network Exchange. A framework-agnostic computation graph plus weights. Export from PyTorch, scikit-learn (via <span class="in">`skl2onnx`</span>), TensorFlow, XGBoost; load into ONNX Runtime, Triton, TensorRT, or JavaScript. Best for interop and for squeezing inference latency. Loses: custom Python layers that don't have an ONNX op.</span>
+<span id="cb9-194"><a href="#cb9-194" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**TorchScript** (<span class="in">`torch.jit.trace`</span> / <span class="in">`torch.jit.script`</span>). PyTorch's own serialised format; loadable without the training-time Python code. The standard when you want to drop Python at inference time but stay in the PyTorch ecosystem.</span>
+<span id="cb9-195"><a href="#cb9-195" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**TensorFlow SavedModel.** TF's canonical. Loadable by TF Serving and Triton.</span>
+<span id="cb9-196"><a href="#cb9-196" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Hugging Face `save_pretrained` / `from_pretrained`.** The convention for transformers. Underneath, it's PyTorch or TF or safetensors plus a <span class="in">`config.json`</span> plus a tokenizer directory. If you're deploying LLMs or embedding models, this is the lingua franca.</span>
+<span id="cb9-197"><a href="#cb9-197" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**safetensors.** A pickle-free tensor container. Mandatory for untrusted-model loading; faster memmap-friendly reads. Hugging Face has moved to it as the default.</span>
+<span id="cb9-198"><a href="#cb9-198" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-199"><a href="#cb9-199" aria-hidden="true" tabindex="-1"></a>The working rule: **train in your framework of choice, export to ONNX or TorchScript for serving if latency or interop matters, else stay native.** Don't export prematurely — ONNX export is where "the model works in training but behaves differently at inference" bugs are born.</span>
+<span id="cb9-200"><a href="#cb9-200" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-201"><a href="#cb9-201" aria-hidden="true" tabindex="-1"></a><span class="fu">## Containerisation — a Dockerfile that behaves</span></span>
+<span id="cb9-202"><a href="#cb9-202" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-203"><a href="#cb9-203" aria-hidden="true" tabindex="-1"></a>For CPU-only Python inference, the base image is ordinary:</span>
+<span id="cb9-204"><a href="#cb9-204" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-205"><a href="#cb9-205" aria-hidden="true" tabindex="-1"></a><span class="in">```dockerfile</span></span>
+<span id="cb9-206"><a href="#cb9-206" aria-hidden="true" tabindex="-1"></a><span class="in"># Dockerfile — CPU inference</span></span>
+<span id="cb9-207"><a href="#cb9-207" aria-hidden="true" tabindex="-1"></a><span class="in">FROM python:3.11-slim-bookworm@sha256:a1c2e3...</span></span>
+<span id="cb9-208"><a href="#cb9-208" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-209"><a href="#cb9-209" aria-hidden="true" tabindex="-1"></a><span class="in"># OS deps you actually need; nothing more</span></span>
+<span id="cb9-210"><a href="#cb9-210" aria-hidden="true" tabindex="-1"></a><span class="in">RUN apt-get update \</span></span>
+<span id="cb9-211"><a href="#cb9-211" aria-hidden="true" tabindex="-1"></a><span class="in"> &amp;&amp; apt-get install -y --no-install-recommends tini=0.19.0-1 \</span></span>
+<span id="cb9-212"><a href="#cb9-212" aria-hidden="true" tabindex="-1"></a><span class="in"> &amp;&amp; rm -rf /var/lib/apt/lists/*</span></span>
+<span id="cb9-213"><a href="#cb9-213" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-214"><a href="#cb9-214" aria-hidden="true" tabindex="-1"></a><span class="in">WORKDIR /app</span></span>
+<span id="cb9-215"><a href="#cb9-215" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-216"><a href="#cb9-216" aria-hidden="true" tabindex="-1"></a><span class="in"># Layer caching: lockfile first, source last</span></span>
+<span id="cb9-217"><a href="#cb9-217" aria-hidden="true" tabindex="-1"></a><span class="in">COPY requirements.lock .</span></span>
+<span id="cb9-218"><a href="#cb9-218" aria-hidden="true" tabindex="-1"></a><span class="in">RUN pip install --no-cache-dir --require-hashes -r requirements.lock</span></span>
+<span id="cb9-219"><a href="#cb9-219" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-220"><a href="#cb9-220" aria-hidden="true" tabindex="-1"></a><span class="in">COPY serving/ serving/</span></span>
+<span id="cb9-221"><a href="#cb9-221" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-222"><a href="#cb9-222" aria-hidden="true" tabindex="-1"></a><span class="in"># Non-root for defence in depth</span></span>
+<span id="cb9-223"><a href="#cb9-223" aria-hidden="true" tabindex="-1"></a><span class="in">RUN useradd --system --no-create-home serve</span></span>
+<span id="cb9-224"><a href="#cb9-224" aria-hidden="true" tabindex="-1"></a><span class="in">USER serve</span></span>
+<span id="cb9-225"><a href="#cb9-225" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-226"><a href="#cb9-226" aria-hidden="true" tabindex="-1"></a><span class="in">ENV PYTHONDONTWRITEBYTECODE=1 \</span></span>
+<span id="cb9-227"><a href="#cb9-227" aria-hidden="true" tabindex="-1"></a><span class="in">    PYTHONUNBUFFERED=1 \</span></span>
+<span id="cb9-228"><a href="#cb9-228" aria-hidden="true" tabindex="-1"></a><span class="in">    UVICORN_WORKERS=2</span></span>
+<span id="cb9-229"><a href="#cb9-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-230"><a href="#cb9-230" aria-hidden="true" tabindex="-1"></a><span class="in">EXPOSE 8000</span></span>
+<span id="cb9-231"><a href="#cb9-231" aria-hidden="true" tabindex="-1"></a><span class="in">ENTRYPOINT ["/usr/bin/tini", "--"]</span></span>
+<span id="cb9-232"><a href="#cb9-232" aria-hidden="true" tabindex="-1"></a><span class="in">CMD ["uvicorn", "serving.app:app", "--host", "0.0.0.0", "--port", "8000", \</span></span>
+<span id="cb9-233"><a href="#cb9-233" aria-hidden="true" tabindex="-1"></a><span class="in">     "--workers", "2", "--access-log", "--log-config", "serving/log_config.json"]</span></span>
+<span id="cb9-234"><a href="#cb9-234" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-235"><a href="#cb9-235" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-236"><a href="#cb9-236" aria-hidden="true" tabindex="-1"></a>Three things that are easy to get wrong:</span>
+<span id="cb9-237"><a href="#cb9-237" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-238"><a href="#cb9-238" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Ordering.** Copy the lockfile and install *before* copying source. Then a code-only change doesn't invalidate the install layer. Build time drops from minutes to seconds.</span>
+<span id="cb9-239"><a href="#cb9-239" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Runtime image size.** <span class="in">`-slim`</span> trims ~800 MB. Multi-stage builds trim more when you have build-time compilers (gcc, CUDA toolkit) that aren't needed at run time:</span>
+<span id="cb9-240"><a href="#cb9-240" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-241"><a href="#cb9-241" aria-hidden="true" tabindex="-1"></a><span class="in">```dockerfile</span></span>
+<span id="cb9-242"><a href="#cb9-242" aria-hidden="true" tabindex="-1"></a><span class="in"># Multi-stage build</span></span>
+<span id="cb9-243"><a href="#cb9-243" aria-hidden="true" tabindex="-1"></a><span class="in">FROM python:3.11-bookworm AS builder</span></span>
+<span id="cb9-244"><a href="#cb9-244" aria-hidden="true" tabindex="-1"></a><span class="in">WORKDIR /build</span></span>
+<span id="cb9-245"><a href="#cb9-245" aria-hidden="true" tabindex="-1"></a><span class="in">RUN pip install --no-cache-dir uv==0.4.27</span></span>
+<span id="cb9-246"><a href="#cb9-246" aria-hidden="true" tabindex="-1"></a><span class="in">COPY requirements.lock .</span></span>
+<span id="cb9-247"><a href="#cb9-247" aria-hidden="true" tabindex="-1"></a><span class="in">RUN uv pip install --no-cache-dir --target=/install -r requirements.lock</span></span>
+<span id="cb9-248"><a href="#cb9-248" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-249"><a href="#cb9-249" aria-hidden="true" tabindex="-1"></a><span class="in">FROM python:3.11-slim-bookworm@sha256:a1c2e3...</span></span>
+<span id="cb9-250"><a href="#cb9-250" aria-hidden="true" tabindex="-1"></a><span class="in">COPY --from=builder /install /usr/local/lib/python3.11/site-packages</span></span>
+<span id="cb9-251"><a href="#cb9-251" aria-hidden="true" tabindex="-1"></a><span class="in">COPY serving/ /app/serving</span></span>
+<span id="cb9-252"><a href="#cb9-252" aria-hidden="true" tabindex="-1"></a><span class="in">WORKDIR /app</span></span>
+<span id="cb9-253"><a href="#cb9-253" aria-hidden="true" tabindex="-1"></a><span class="in">CMD ["uvicorn", "serving.app:app", "--host", "0.0.0.0", "--port", "8000"]</span></span>
+<span id="cb9-254"><a href="#cb9-254" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-255"><a href="#cb9-255" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-256"><a href="#cb9-256" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**GPU.** Use <span class="in">`nvidia/cuda`</span> as base. Run with the NVIDIA Container Toolkit on the host. Pin the CUDA minor version to what your wheels need.</span>
+<span id="cb9-257"><a href="#cb9-257" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-258"><a href="#cb9-258" aria-hidden="true" tabindex="-1"></a><span class="in">```dockerfile</span></span>
+<span id="cb9-259"><a href="#cb9-259" aria-hidden="true" tabindex="-1"></a><span class="in"># Dockerfile — GPU inference</span></span>
+<span id="cb9-260"><a href="#cb9-260" aria-hidden="true" tabindex="-1"></a><span class="in">FROM nvidia/cuda:12.1.0-cudnn8-runtime-ubuntu22.04</span></span>
+<span id="cb9-261"><a href="#cb9-261" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-262"><a href="#cb9-262" aria-hidden="true" tabindex="-1"></a><span class="in">RUN apt-get update \</span></span>
+<span id="cb9-263"><a href="#cb9-263" aria-hidden="true" tabindex="-1"></a><span class="in"> &amp;&amp; apt-get install -y --no-install-recommends python3.11 python3-pip tini \</span></span>
+<span id="cb9-264"><a href="#cb9-264" aria-hidden="true" tabindex="-1"></a><span class="in"> &amp;&amp; rm -rf /var/lib/apt/lists/*</span></span>
+<span id="cb9-265"><a href="#cb9-265" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-266"><a href="#cb9-266" aria-hidden="true" tabindex="-1"></a><span class="in"># ... same layer pattern as above, with torch==2.3.0+cu121</span></span>
+<span id="cb9-267"><a href="#cb9-267" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-268"><a href="#cb9-268" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-269"><a href="#cb9-269" aria-hidden="true" tabindex="-1"></a><span class="fu">## Infrastructure — where this runs</span></span>
+<span id="cb9-270"><a href="#cb9-270" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-271"><a href="#cb9-271" aria-hidden="true" tabindex="-1"></a>Three layers to pick. The decisions interact, but here are the defaults.</span>
+<span id="cb9-272"><a href="#cb9-272" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-273"><a href="#cb9-273" aria-hidden="true" tabindex="-1"></a>**Serving process.** Uvicorn under Gunicorn (Python ASGI) or <span class="in">`uvicorn --workers N`</span> directly for single-image Python. For multi-model Python with batching, Ray Serve. For GPU with dynamic batching across models, Triton.</span>
+<span id="cb9-274"><a href="#cb9-274" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-275"><a href="#cb9-275" aria-hidden="true" tabindex="-1"></a>**Scheduler / autoscaler.** On Kubernetes, the Horizontal Pod Autoscaler (HPA) scales replicas on CPU, memory, or custom metrics (via KEDA for queue depth, Prometheus query results, etc.). Vertical Pod Autoscaler (VPA) tunes per-pod resources. For GPU, autoscale on GPU utilisation or on queued-request age, not CPU — a GPU pod under heavy load has a CPU load that looks idle.</span>
+<span id="cb9-276"><a href="#cb9-276" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-277"><a href="#cb9-277" aria-hidden="true" tabindex="-1"></a><span class="in">```yaml</span></span>
+<span id="cb9-278"><a href="#cb9-278" aria-hidden="true" tabindex="-1"></a><span class="co"># k8s/hpa.yaml</span></span>
+<span id="cb9-279"><a href="#cb9-279" aria-hidden="true" tabindex="-1"></a><span class="fu">apiVersion</span><span class="kw">:</span><span class="at"> autoscaling/v2</span></span>
+<span id="cb9-280"><a href="#cb9-280" aria-hidden="true" tabindex="-1"></a><span class="fu">kind</span><span class="kw">:</span><span class="at"> HorizontalPodAutoscaler</span></span>
+<span id="cb9-281"><a href="#cb9-281" aria-hidden="true" tabindex="-1"></a><span class="fu">metadata</span><span class="kw">:</span></span>
+<span id="cb9-282"><a href="#cb9-282" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">name</span><span class="kw">:</span><span class="at"> credit-scoring</span></span>
+<span id="cb9-283"><a href="#cb9-283" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">namespace</span><span class="kw">:</span><span class="at"> ml-serving</span></span>
+<span id="cb9-284"><a href="#cb9-284" aria-hidden="true" tabindex="-1"></a><span class="fu">spec</span><span class="kw">:</span></span>
+<span id="cb9-285"><a href="#cb9-285" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">scaleTargetRef</span><span class="kw">:</span></span>
+<span id="cb9-286"><a href="#cb9-286" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">apiVersion</span><span class="kw">:</span><span class="at"> apps/v1</span></span>
+<span id="cb9-287"><a href="#cb9-287" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">kind</span><span class="kw">:</span><span class="at"> Deployment</span></span>
+<span id="cb9-288"><a href="#cb9-288" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">name</span><span class="kw">:</span><span class="at"> credit-scoring</span></span>
+<span id="cb9-289"><a href="#cb9-289" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">minReplicas</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="co">                    # minimum for availability across AZs</span></span>
+<span id="cb9-290"><a href="#cb9-290" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">maxReplicas</span><span class="kw">:</span><span class="at"> </span><span class="dv">30</span></span>
+<span id="cb9-291"><a href="#cb9-291" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">metrics</span><span class="kw">:</span></span>
+<span id="cb9-292"><a href="#cb9-292" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">type</span><span class="kw">:</span><span class="at"> Resource</span></span>
+<span id="cb9-293"><a href="#cb9-293" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">resource</span><span class="kw">:</span></span>
+<span id="cb9-294"><a href="#cb9-294" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">name</span><span class="kw">:</span><span class="at"> cpu</span></span>
+<span id="cb9-295"><a href="#cb9-295" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">target</span><span class="kw">:</span></span>
+<span id="cb9-296"><a href="#cb9-296" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">type</span><span class="kw">:</span><span class="at"> Utilization</span></span>
+<span id="cb9-297"><a href="#cb9-297" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">averageUtilization</span><span class="kw">:</span><span class="at"> </span><span class="dv">70</span></span>
+<span id="cb9-298"><a href="#cb9-298" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">type</span><span class="kw">:</span><span class="at"> Pods</span></span>
+<span id="cb9-299"><a href="#cb9-299" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">pods</span><span class="kw">:</span></span>
+<span id="cb9-300"><a href="#cb9-300" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">metric</span><span class="kw">:</span></span>
+<span id="cb9-301"><a href="#cb9-301" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">name</span><span class="kw">:</span><span class="at"> predict_latency_p95_seconds</span></span>
+<span id="cb9-302"><a href="#cb9-302" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">target</span><span class="kw">:</span></span>
+<span id="cb9-303"><a href="#cb9-303" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">type</span><span class="kw">:</span><span class="at"> AverageValue</span></span>
+<span id="cb9-304"><a href="#cb9-304" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">averageValue</span><span class="kw">:</span><span class="at"> </span><span class="st">"0.1"</span><span class="co">       # scale out if p95 &gt; 100 ms</span></span>
+<span id="cb9-305"><a href="#cb9-305" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">behavior</span><span class="kw">:</span></span>
+<span id="cb9-306"><a href="#cb9-306" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">scaleDown</span><span class="kw">:</span></span>
+<span id="cb9-307"><a href="#cb9-307" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">stabilizationWindowSeconds</span><span class="kw">:</span><span class="at"> </span><span class="dv">300</span><span class="co">    # don't flap</span></span>
+<span id="cb9-308"><a href="#cb9-308" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-309"><a href="#cb9-309" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-310"><a href="#cb9-310" aria-hidden="true" tabindex="-1"></a>**Platform.** The options, with rough ranges:</span>
+<span id="cb9-311"><a href="#cb9-311" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-312"><a href="#cb9-312" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Serverless (AWS Lambda, Cloud Run).** Only if the model is small enough to fit in the memory/package limits (Lambda: 10 GB layer, 15 min timeout; Cloud Run: 32 GiB RAM, 60-min request). No GPU. Cheap for bursty, low-QPS traffic; expensive once sustained.</span>
+<span id="cb9-313"><a href="#cb9-313" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Dedicated Kubernetes pool with HPA.** The default for steady real-time traffic. Mix CPU and GPU node pools; use taints + tolerations to pin GPU workloads.</span>
+<span id="cb9-314"><a href="#cb9-314" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Dedicated GPU pool with request-level routing.** When inference latency is the product (e.g., LLM inference). Use Triton or vLLM/SGLang/TensorRT-LLM; consider per-instance affinity so you don't pay the KV-cache warm-up on every request.</span>
+<span id="cb9-315"><a href="#cb9-315" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-316"><a href="#cb9-316" aria-hidden="true" tabindex="-1"></a><span class="fu">## Release strategies — rolling out a new model</span></span>
+<span id="cb9-317"><a href="#cb9-317" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-318"><a href="#cb9-318" aria-hidden="true" tabindex="-1"></a>Four patterns, each right under different conditions.</span>
+<span id="cb9-319"><a href="#cb9-319" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-320"><a href="#cb9-320" aria-hidden="true" tabindex="-1"></a>**Blue-green.** Stand up v2 completely in parallel; cut traffic over 0 → 100% atomically; keep v1 warm for instant rollback. Right when: you can afford double capacity for a short window, and you need an atomic switch for compliance or because a schema change makes mixed traffic impossible.</span>
+<span id="cb9-321"><a href="#cb9-321" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-322"><a href="#cb9-322" aria-hidden="true" tabindex="-1"></a>**Canary.** Route a small fraction (1%, 5%, 10%, 25%, 50%, 100%) of production traffic to v2; monitor the live metrics at each step; promote or roll back. Right when: the model is a behavioural change you can measure quickly from live signals (latency, error rate, immediate-feedback metrics like click-through).</span>
+<span id="cb9-323"><a href="#cb9-323" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-326"><a href="#cb9-326" aria-hidden="true" tabindex="-1"></a><span class="in">```{mermaid}</span></span>
+<span id="cb9-327"><a href="#cb9-327" aria-hidden="true" tabindex="-1"></a>flowchart LR</span>
+<span id="cb9-328"><a href="#cb9-328" aria-hidden="true" tabindex="-1"></a>    LB[Load balancer] --&gt; |<span class="dv">95</span>%| V1[Model v1]</span>
+<span id="cb9-329"><a href="#cb9-329" aria-hidden="true" tabindex="-1"></a>    LB --&gt; |<span class="dv">5</span>%| V2[Model v2 canary]</span>
+<span id="cb9-330"><a href="#cb9-330" aria-hidden="true" tabindex="-1"></a>    V1 --&gt; M[Metrics + logs]</span>
+<span id="cb9-331"><a href="#cb9-331" aria-hidden="true" tabindex="-1"></a>    V2 --&gt; M</span>
+<span id="cb9-332"><a href="#cb9-332" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-333"><a href="#cb9-333" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-334"><a href="#cb9-334" aria-hidden="true" tabindex="-1"></a>**Shadow / mirror.** Send every production request to v2 *in parallel* with v1; return v1's answer to the user; log v2's prediction for offline comparison. Zero user impact. Right when: v2's behaviour change is subtle and needs offline analysis, or when you need to compare on real production traffic before any user-facing rollout. Cost: double compute. Watch: feedback loops (if v2 writes to a store v1 reads, you break isolation).</span>
+<span id="cb9-335"><a href="#cb9-335" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-336"><a href="#cb9-336" aria-hidden="true" tabindex="-1"></a>**A/B test.** Statistically powered comparison — assign users (not requests) to arm A or B, measure a business metric with a predefined power analysis, decide on the predefined endpoint. Right when: the win criterion is a business metric (conversion, retention) not a serving metric, and the signal is small enough to need statistical discipline. Note: an A/B test is a canary with a predefined statistical stopping rule plus user-level randomisation. Treat it as a separate pattern because the governance (ethics review, randomisation seed registry, sample-size calculation) matters.</span>
+<span id="cb9-337"><a href="#cb9-337" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-338"><a href="#cb9-338" aria-hidden="true" tabindex="-1"></a>**The default rule.** Shadow during model development to validate behaviour. Canary into production. Promote only after monitoring budgets (latency, error, quality) stay within SLO for the dwell time (typically 24–72 hours). A/B test if the win is a business metric and the sample size justifies it.</span>
+<span id="cb9-339"><a href="#cb9-339" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-340"><a href="#cb9-340" aria-hidden="true" tabindex="-1"></a><span class="fu">## Feature stores — the hardest bug class in one subsystem</span></span>
+<span id="cb9-341"><a href="#cb9-341" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-342"><a href="#cb9-342" aria-hidden="true" tabindex="-1"></a>The two canonical open-source feature stores: **Feast** (open source, works against Redis / DynamoDB / BigQuery / Snowflake for serving and offline stores) and **Tecton** (commercial, feature-engineering + feature-store in one). Databricks Feature Store and Vertex AI Feature Store are the cloud-native equivalents.</span>
+<span id="cb9-343"><a href="#cb9-343" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-344"><a href="#cb9-344" aria-hidden="true" tabindex="-1"></a>A feature store solves two problems that cause most "model works offline, misbehaves online" incidents:</span>
+<span id="cb9-345"><a href="#cb9-345" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-346"><a href="#cb9-346" aria-hidden="true" tabindex="-1"></a>**Point-in-time correctness.** When training, you need the feature values *as of* each training example's timestamp — not as they are now. "Customer tenure" on 2024-06-01 is different from "customer tenure" on 2024-11-15. If training uses a <span class="in">`JOIN`</span> without a time filter you leak future information; the model looks great offline and craters online. Feature stores provide a <span class="in">`get_historical_features(entity_df, features, timestamp_column)`</span> call that does this correctly.</span>
+<span id="cb9-347"><a href="#cb9-347" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-348"><a href="#cb9-348" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb9-349"><a href="#cb9-349" aria-hidden="true" tabindex="-1"></a><span class="co"># Feast — correct point-in-time join</span></span>
+<span id="cb9-350"><a href="#cb9-350" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> feast <span class="im">import</span> FeatureStore</span>
+<span id="cb9-351"><a href="#cb9-351" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb9-352"><a href="#cb9-352" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-353"><a href="#cb9-353" aria-hidden="true" tabindex="-1"></a>store <span class="op">=</span> FeatureStore(repo_path<span class="op">=</span><span class="st">"feature_repo/"</span>)</span>
+<span id="cb9-354"><a href="#cb9-354" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-355"><a href="#cb9-355" aria-hidden="true" tabindex="-1"></a>entity_df <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb9-356"><a href="#cb9-356" aria-hidden="true" tabindex="-1"></a>    <span class="st">"customer_id"</span>: [<span class="st">"CUST-00000001"</span>, <span class="st">"CUST-00000002"</span>],</span>
+<span id="cb9-357"><a href="#cb9-357" aria-hidden="true" tabindex="-1"></a>    <span class="st">"event_timestamp"</span>: pd.to_datetime([<span class="st">"2024-06-01"</span>, <span class="st">"2024-07-15"</span>]),</span>
+<span id="cb9-358"><a href="#cb9-358" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb9-359"><a href="#cb9-359" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-360"><a href="#cb9-360" aria-hidden="true" tabindex="-1"></a>training_df <span class="op">=</span> store.get_historical_features(</span>
+<span id="cb9-361"><a href="#cb9-361" aria-hidden="true" tabindex="-1"></a>    entity_df<span class="op">=</span>entity_df,</span>
+<span id="cb9-362"><a href="#cb9-362" aria-hidden="true" tabindex="-1"></a>    features<span class="op">=</span>[</span>
+<span id="cb9-363"><a href="#cb9-363" aria-hidden="true" tabindex="-1"></a>        <span class="st">"customer_profile:tenure_months"</span>,</span>
+<span id="cb9-364"><a href="#cb9-364" aria-hidden="true" tabindex="-1"></a>        <span class="st">"customer_profile:credit_score"</span>,</span>
+<span id="cb9-365"><a href="#cb9-365" aria-hidden="true" tabindex="-1"></a>        <span class="st">"transactions_30d:n_transactions"</span>,</span>
+<span id="cb9-366"><a href="#cb9-366" aria-hidden="true" tabindex="-1"></a>        <span class="st">"transactions_30d:total_amount"</span>,</span>
+<span id="cb9-367"><a href="#cb9-367" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb9-368"><a href="#cb9-368" aria-hidden="true" tabindex="-1"></a>).to_df()</span>
+<span id="cb9-369"><a href="#cb9-369" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-370"><a href="#cb9-370" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-371"><a href="#cb9-371" aria-hidden="true" tabindex="-1"></a>**Training–serving skew.** The same transformation code must compute the same value at training time (batch, from historical logs) and at serving time (online, from the latest state). If your training pipeline computes <span class="in">`tenure_months = (now - signup_date).days // 30`</span> and your serving path computes <span class="in">`tenure_months = request.account_info.tenure`</span>, they will diverge — maybe always, maybe only on edge cases. Feature stores enforce a single transformation definition reused on both paths.</span>
+<span id="cb9-372"><a href="#cb9-372" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-373"><a href="#cb9-373" aria-hidden="true" tabindex="-1"></a>If you don't use a feature store, be ruthless about writing one function and calling it from both the training DAG and the serving path. Any divergence, no matter how small it looks, becomes a production incident eventually.</span>
+<span id="cb9-374"><a href="#cb9-374" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-375"><a href="#cb9-375" aria-hidden="true" tabindex="-1"></a><span class="fu">## Deployment bugs you'll actually meet</span></span>
+<span id="cb9-376"><a href="#cb9-376" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-377"><a href="#cb9-377" aria-hidden="true" tabindex="-1"></a>The three that catch every team at least once. Learn to recognise them.</span>
+<span id="cb9-378"><a href="#cb9-378" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-379"><a href="#cb9-379" aria-hidden="true" tabindex="-1"></a>**1. Training/serving feature skew.** The model predicts well offline, badly online. Diagnostic: log a sample of features at serving time, replay through the training preprocessing, compare. Expect to find: a scaler fitted on training data not applied online; a one-hot encoder with a different category set; a date computed in local time vs UTC; a categorical with a different "unknown" sentinel.</span>
+<span id="cb9-380"><a href="#cb9-380" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-381"><a href="#cb9-381" aria-hidden="true" tabindex="-1"></a>**2. A feature used in training that doesn't exist at inference.** A feature like <span class="in">`days_since_label`</span> is trivially present in training (because you have the label) and impossible online (because you don't). The pipeline accidentally includes it, the model relies on it, offline metrics are great, online metrics are chance. Diagnostic: enumerate every feature column at training time; verify each one can be computed from request + state *without* seeing the label. Prevention: a <span class="in">`test_feature_availability_at_serving_time()`</span> test.</span>
+<span id="cb9-382"><a href="#cb9-382" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-383"><a href="#cb9-383" aria-hidden="true" tabindex="-1"></a>**3. Model-file / git-SHA mismatch.** The container runs <span class="in">`model.pkl`</span>. <span class="in">`model.pkl`</span> was uploaded last Thursday. The training code that produced it was on branch <span class="in">`experiment-new-loss`</span> which was never merged. Nobody knows this because the container's <span class="in">`MODEL_GIT_SHA`</span> was set to whatever was on <span class="in">`main`</span> at build time. Diagnostic: embed the training run's actual git SHA + MLflow run ID in the model-registry metadata; refuse to deploy unless the metadata matches the container's embedded SHA. Prevention: the model registry is the source of truth, not the artifact file.</span>
+<span id="cb9-384"><a href="#cb9-384" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-385"><a href="#cb9-385" aria-hidden="true" tabindex="-1"></a>**4. Cold-start latency on first request.** First prediction takes 8 seconds; subsequent ones take 40 ms. The model's loaded lazily on first use, or a GPU kernel compiles just-in-time. Diagnostic: a synthetic warm-up request in the <span class="in">`/ready`</span> handler that forces a full forward pass; readiness returns <span class="in">`true`</span> only after warm-up completes.</span>
+<span id="cb9-386"><a href="#cb9-386" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-387"><a href="#cb9-387" aria-hidden="true" tabindex="-1"></a>**5. Autoscaler scales on the wrong signal.** GPU utilisation is 95%, CPU is 10%, HPA sees CPU and doesn't scale out. Request queue backs up. p99 latency climbs. Fix: HPA on a custom metric (queue depth, p95 latency, in-flight requests) exposed via Prometheus Adapter.</span>
+<span id="cb9-388"><a href="#cb9-388" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-389"><a href="#cb9-389" aria-hidden="true" tabindex="-1"></a>**6. Unbounded request payloads.** A batch endpoint accepts <span class="in">`list[Features]`</span> with no cap. A client sends 10 000 rows in one request; the worker blocks; health checks miss; Kubernetes kills the pod; retries from the client amplify. Fix: enforce <span class="in">`max_items`</span> in Pydantic; return 413 Payload Too Large explicitly.</span>
+<span id="cb9-390"><a href="#cb9-390" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-391"><a href="#cb9-391" aria-hidden="true" tabindex="-1"></a><span class="fu">## References</span></span>
+<span id="cb9-392"><a href="#cb9-392" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-393"><a href="#cb9-393" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Sculley, D. et al.** "Hidden Technical Debt in Machine Learning Systems." *NeurIPS 2015*. &lt;https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html&gt;. Section on *training/serving skew* names the deployment failure mode a decade before feature stores productised the fix.</span>
+<span id="cb9-394"><a href="#cb9-394" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Breck, Eric et al.** "The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction." *IEEE BigData 2017*. <span class="ot">&lt;https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/&gt;</span>. The Infrastructure Tests subsection enumerates the deployment-time checks every team should automate.</span>
+<span id="cb9-395"><a href="#cb9-395" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Huyen, Chip.** *Designing Machine Learning Systems*. O'Reilly, 2022. Chapter 7 (Model Deployment and Prediction Service) and Chapter 10 (Infrastructure and Tooling) cover the batch/online decision and the serving stack in depth.</span>
+<span id="cb9-396"><a href="#cb9-396" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Kleppmann, Martin.** *Designing Data-Intensive Applications*. O'Reilly, 2017. Chapters 1–3 on reliable services; indispensable background for the SLO discussion in <span class="co">[</span><span class="ot">Lecture 5</span><span class="co">](05-monitoring-reliability.qmd)</span>.</span>
+<span id="cb9-397"><a href="#cb9-397" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Beyer, Betsy et al. (eds.)** *Site Reliability Engineering*. O'Reilly, 2016. Chapter 3 (Embracing Risk) and Chapter 4 (Service Level Objectives). Free: <span class="ot">&lt;https://sre.google/sre-book/table-of-contents/&gt;</span>.</span>
+<span id="cb9-398"><a href="#cb9-398" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**FastAPI docs.** <span class="ot">&lt;https://fastapi.tiangolo.com/&gt;</span>. Especially the sections on dependency injection and request validation.</span>
+<span id="cb9-399"><a href="#cb9-399" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Ray Serve docs.** <span class="ot">&lt;https://docs.ray.io/en/latest/serve/index.html&gt;</span>. The deployment-composition and batching sections are the two places it earns its keep.</span>
+<span id="cb9-400"><a href="#cb9-400" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**NVIDIA Triton docs.** <span class="ot">&lt;https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/index.html&gt;</span>. Dynamic batching and model ensembles.</span>
+<span id="cb9-401"><a href="#cb9-401" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**BentoML docs.** <span class="ot">&lt;https://docs.bentoml.com/&gt;</span>.</span>
+<span id="cb9-402"><a href="#cb9-402" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Seldon Core docs.** <span class="ot">&lt;https://docs.seldon.io/projects/seldon-core/en/stable/&gt;</span>.</span>
+<span id="cb9-403"><a href="#cb9-403" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**KServe docs.** <span class="ot">&lt;https://kserve.github.io/website/latest/&gt;</span>.</span>
+<span id="cb9-404"><a href="#cb9-404" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Kubernetes HPA docs.** <span class="ot">&lt;https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/&gt;</span>.</span>
+<span id="cb9-405"><a href="#cb9-405" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Feast docs.** <span class="ot">&lt;https://docs.feast.dev/&gt;</span>.</span>
+<span id="cb9-406"><a href="#cb9-406" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**ONNX docs.** <span class="ot">&lt;https://onnx.ai/&gt;</span>.</span>
+<span id="cb9-407"><a href="#cb9-407" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-408"><a href="#cb9-408" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
+<span id="cb9-409"><a href="#cb9-409" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-410"><a href="#cb9-410" aria-hidden="true" tabindex="-1"></a>→ <span class="co">[</span><span class="ot">Lecture 5 · Monitoring and reliability</span><span class="co">](05-monitoring-reliability.qmd)</span> — the endpoint runs; now keep it running and keep it accurate. SLIs, SLOs, error budgets, drift detection, and the first three things to check when metrics drop.</span>
+</code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">

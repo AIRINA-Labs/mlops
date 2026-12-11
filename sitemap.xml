@@ -2,42 +2,42 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://airina-labs.github.io/mlops/index.html</loc>
-    <lastmod>2026-12-11T02:55:10.156Z</lastmod>
+    <lastmod>2026-12-11T03:46:06.746Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/mlops/labs/01-config-driven-pipeline.html</loc>
-    <lastmod>2026-12-11T02:55:10.156Z</lastmod>
+    <lastmod>2026-12-11T03:46:06.746Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/mlops/resources.html</loc>
-    <lastmod>2026-12-11T02:55:10.157Z</lastmod>
+    <lastmod>2026-12-11T03:46:06.747Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/mlops/lectures/05-monitoring-reliability.html</loc>
-    <lastmod>2026-12-11T02:55:10.157Z</lastmod>
+    <lastmod>2026-12-11T03:46:06.747Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/mlops/lectures/01-what-mlops-solves.html</loc>
-    <lastmod>2026-12-11T02:55:10.156Z</lastmod>
+    <lastmod>2026-12-11T03:46:06.746Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/mlops/lectures/03-reproducible-pipelines.html</loc>
-    <lastmod>2026-12-11T02:55:10.157Z</lastmod>
+    <lastmod>2026-12-11T03:46:06.747Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/mlops/lectures/02-experiment-tracking.html</loc>
-    <lastmod>2026-12-11T02:55:10.157Z</lastmod>
+    <lastmod>2026-12-11T03:46:06.747Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/mlops/lectures/04-deployment.html</loc>
-    <lastmod>2026-12-11T02:55:10.157Z</lastmod>
+    <lastmod>2026-12-11T03:46:06.747Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/mlops/about.html</loc>
-    <lastmod>2026-12-11T02:55:10.156Z</lastmod>
+    <lastmod>2026-12-11T03:46:06.746Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/mlops/exercises.html</loc>
-    <lastmod>2026-12-11T02:55:10.156Z</lastmod>
+    <lastmod>2026-12-11T03:46:06.746Z</lastmod>
   </url>
 </urlset>

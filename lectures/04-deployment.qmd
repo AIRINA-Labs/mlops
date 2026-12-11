@@ -1,74 +1,406 @@
 ---
 title: "4 · Deployment"
-subtitle: "From .pkl to a running endpoint, with the trade-offs named"
+subtitle: "From a registered artifact to a running endpoint — with the trade-offs named"
+description: "Batch vs real-time serving, serving-framework choice, model packaging, containerisation for ML, release strategies (canary, shadow, blue-green, A/B), feature stores, and the deployment bugs you'll actually meet."
 ---
 
-::: {.callout-warning}
-### Status
-Draft outline — full content to follow.
-:::
+## What you'll get from this lecture
 
-## Three deployment patterns
+By the end of this page you'll be able to:
 
-| Pattern | Latency | Example |
+- Decide between batch and real-time serving on the first-principles axes: latency SLO, cost, feature freshness, and infra load.
+- Pick a serving framework — FastAPI, Ray Serve, Triton, BentoML, Seldon, KServe — against your team's constraints rather than from a Twitter poll.
+- Write a production Dockerfile for an ML model with GPU support, layer caching, and a sane runtime size.
+- Roll out a new model version with shadow, canary, A/B, or blue-green — and know which one is right.
+- Diagnose the three deployment bugs that catch every team at least once: training/serving skew, missing-feature-at-inference, and model-version mismatch.
+
+## Batch vs real-time — the first decision
+
+Everything downstream flows from one question: **does the consumer need the prediction within the time budget of a user interaction, or can it tolerate hours?**
+
+| Axis | Batch | Real-time |
 |---|---|---|
-| **Real-time API** | ~10–100 ms | Credit scoring at loan-application time |
-| **Batch** | Seconds to hours | Nightly fraud scoring of yesterday's transactions |
-| **Embedded** | Microseconds | On-device recommendations in a mobile app |
+| **Latency** | Minutes to hours | ~1–200 ms per request |
+| **Throughput** | Millions of rows per job | 10–10 000 QPS per replica |
+| **Cost** | Low (burst compute, release) | High (always-on, headroom) |
+| **Feature freshness** | As fresh as the batch cadence | Up to the millisecond if features are online |
+| **Infra complexity** | A scheduled job + a warehouse | Load balancer, autoscaler, health checks, monitoring |
+| **Rollback** | Rerun the job | Redeploy; traffic shift |
+| **Example** | Nightly churn scoring; weekly recommendation refresh; fraud scoring of yesterday's transactions | Credit decision at loan application; ad click prediction; recommender in a product feed |
 
-Choose based on who consumes the predictions and how fast. Latency requirements drive everything else.
+**When batch wins.** Predictions are consumed from a table, not a request path. The decision window is "by morning," not "by the next click." Freshness lag of hours is acceptable. The serving-infra you need collapses to a cron and a table.
 
-## Real-time with FastAPI (sketch)
+**When real-time wins.** The prediction is on the critical path of a user interaction. Features depend on the request itself (the current session, a just-submitted form). A stale prediction is worse than a slightly less accurate fresh one.
+
+**When you want both: the hybrid.** Precompute heavy candidates offline (batch); rerank lightly online (real-time). This is the standard pattern for recommendations at scale — most of the cost is in generating the top-1000 candidates per user nightly; the user-facing path ranks 1000 → 10 in 15 ms. YouTube, Netflix, and every large-scale recommender you've used runs on this shape.
+
+```{mermaid}
+flowchart LR
+    subgraph Offline
+        B[Batch candidate generator] --> C[(Candidate table per user)]
+    end
+    subgraph Online
+        U[User request] --> R[Reranker + context features]
+        C -.-> R
+        R --> Resp[Top-10 response]
+    end
+```
+
+## Serving frameworks — picking one
+
+Six real options. The decision axes are: language, scaling model, GPU support, framework interop, and operational weight.
+
+| Framework | Written in | Best for | Weakness |
+|---|---|---|---|
+| **FastAPI** (bare) | Python + Starlette | A single-model service you own fully; low ceremony | You build autoscaling, batching, GPU scheduling yourself |
+| **Ray Serve** | Python on Ray | Python-native horizontal scaling, model composition, request batching, fractional-GPU scheduling | Introduces Ray as a dependency; another cluster to run |
+| **NVIDIA Triton** | C++ with Python/ONNX/TF/PyTorch backends | GPU-heavy workloads, multiple models per GPU, dynamic batching, ensemble pipelines | C++ server, more ops surface, best when GPU utilisation matters |
+| **BentoML** | Python | Packaging-first — treat a model + runtime as a shippable "Bento"; good CI/CD story | Opinionated; some leakage between build-time and run-time abstractions |
+| **TorchServe** | Java + Python workers | PyTorch-first shops; built-in model versioning | Less active than Ray Serve / Triton; limited framework interop |
+| **Seldon Core** | Kubernetes operator (Go) | Kubernetes-native serving with graphs of models, explainers, routers | Only if you're already on Kubernetes; heavy if not |
+| **KServe** | Kubernetes operator (Go) | Same niche as Seldon; tighter CNCF alignment; serverless autoscaling via Knative | Same caveats as Seldon |
+
+**Defaults, by situation:**
+
+- One model, Python shop, modest load (< 100 QPS per replica, CPU-fine): **FastAPI**. The simplest thing that could work.
+- Multi-model, Python, GPU, want batching and composition without leaving Python: **Ray Serve**.
+- GPU utilisation is the bottleneck, multiple models per GPU, heavy batching: **Triton**.
+- Already on Kubernetes with a platform team: **KServe** (or Seldon).
+- The model moves across environments a lot and packaging is the main pain: **BentoML**.
+
+A FastAPI baseline — the production version, not the toy:
 
 ```python
-# serve.py
-from fastapi import FastAPI
-from pydantic import BaseModel
-import joblib
-import numpy as np
+# serving/app.py
+from __future__ import annotations
 
-app = FastAPI()
-model = joblib.load("model.pkl")
+import time
+import uuid
+from contextlib import asynccontextmanager
+from typing import Annotated
+
+import mlflow.pyfunc
+import numpy as np
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, field_validator
+from prometheus_client import Counter, Histogram, make_asgi_app
+from starlette.middleware.base import BaseHTTPMiddleware
+
+# ---- metrics ------------------------------------------------------------
+
+REQ_COUNT = Counter("predict_requests_total", "Total requests", ["status"])
+REQ_LATENCY = Histogram(
+    "predict_latency_seconds",
+    "Prediction latency",
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5),
+)
+
+# ---- model lifecycle ----------------------------------------------------
+
+MODEL: mlflow.pyfunc.PyFuncModel | None = None
+MODEL_VERSION = "credit-default@v2.3"      # pin, don't float
+MODEL_GIT_SHA = "7f3e2a1"                  # stamped at build time
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global MODEL
+    MODEL = mlflow.pyfunc.load_model(f"models:/credit-default/Production")
+    yield
+    MODEL = None
+
+app = FastAPI(lifespan=lifespan, title="credit-scoring", version=MODEL_VERSION)
+app.mount("/metrics", make_asgi_app())
+
+# ---- schema -------------------------------------------------------------
+
+FEATURE_NAMES = (
+    "age", "tenure_months", "credit_score", "income_bracket_enc",
+    "n_products", "months_since_last_default",
+)
 
 class PredictRequest(BaseModel):
-    features: list[float]
+    customer_id: str = Field(pattern=r"^CUST-\d{8}$")
+    features: dict[str, float]
 
-@app.post("/predict")
-def predict(req: PredictRequest) -> dict:
-    x = np.array(req.features).reshape(1, -1)
-    proba = float(model.predict_proba(x)[0, 1])
-    return {"probability": proba, "model_version": "credit-v2.3"}
+    @field_validator("features")
+    @classmethod
+    def required_features_present(cls, v: dict[str, float]) -> dict[str, float]:
+        missing = set(FEATURE_NAMES) - v.keys()
+        if missing:
+            raise ValueError(f"missing features: {sorted(missing)}")
+        return v
+
+class PredictResponse(BaseModel):
+    customer_id: str
+    probability: float
+    model_version: str
+    request_id: str
+
+# ---- middleware: structured logging + correlation IDs -------------------
+
+class RequestContextMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+        start = time.perf_counter()
+        try:
+            response = await call_next(request)
+            REQ_COUNT.labels(status=str(response.status_code)).inc()
+            return response
+        finally:
+            REQ_LATENCY.observe(time.perf_counter() - start)
+
+app.add_middleware(RequestContextMiddleware)
+
+# ---- endpoints ----------------------------------------------------------
+
+@app.post("/predict", response_model=PredictResponse)
+def predict(req: PredictRequest) -> PredictResponse:
+    if MODEL is None:
+        raise HTTPException(status_code=503, detail="model not loaded")
+    x = np.array([[req.features[n] for n in FEATURE_NAMES]], dtype=np.float64)
+    try:
+        proba = float(MODEL.predict(x)[0])
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"inference error: {e!s}")
+    return PredictResponse(
+        customer_id=req.customer_id,
+        probability=proba,
+        model_version=MODEL_VERSION,
+        request_id=str(uuid.uuid4()),
+    )
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok" if MODEL is not None else "loading"}
+
+@app.get("/ready")
+def ready() -> JSONResponse:
+    if MODEL is None:
+        return JSONResponse({"ready": False}, status_code=503)
+    return JSONResponse({"ready": True, "model_version": MODEL_VERSION})
 ```
 
-Add: authentication, input validation, timeout, rate limiting, logging. In production the above is a 10-line toy; the serving layer is often 10× the original model code.
+This is still only ~90 lines, but it has the five things a production service needs: pinned model version, request validation, structured errors, Prometheus metrics, and separate `/health` (liveness) vs `/ready` (readiness) probes. Kubernetes uses these two differently — liveness restarts the pod, readiness takes it out of the load balancer.
 
-## Containerising
+## Model packaging — pick the interchange format
+
+The serialisation format decides what can load your model.
+
+- **Native pickle / joblib.** Simplest. Fragile across library versions. Acceptable if the same team controls both ends.
+- **ONNX.** Open Neural Network Exchange. A framework-agnostic computation graph plus weights. Export from PyTorch, scikit-learn (via `skl2onnx`), TensorFlow, XGBoost; load into ONNX Runtime, Triton, TensorRT, or JavaScript. Best for interop and for squeezing inference latency. Loses: custom Python layers that don't have an ONNX op.
+- **TorchScript** (`torch.jit.trace` / `torch.jit.script`). PyTorch's own serialised format; loadable without the training-time Python code. The standard when you want to drop Python at inference time but stay in the PyTorch ecosystem.
+- **TensorFlow SavedModel.** TF's canonical. Loadable by TF Serving and Triton.
+- **Hugging Face `save_pretrained` / `from_pretrained`.** The convention for transformers. Underneath, it's PyTorch or TF or safetensors plus a `config.json` plus a tokenizer directory. If you're deploying LLMs or embedding models, this is the lingua franca.
+- **safetensors.** A pickle-free tensor container. Mandatory for untrusted-model loading; faster memmap-friendly reads. Hugging Face has moved to it as the default.
+
+The working rule: **train in your framework of choice, export to ONNX or TorchScript for serving if latency or interop matters, else stay native.** Don't export prematurely — ONNX export is where "the model works in training but behaves differently at inference" bugs are born.
+
+## Containerisation — a Dockerfile that behaves
+
+For CPU-only Python inference, the base image is ordinary:
 
 ```dockerfile
-# Dockerfile
-FROM python:3.11-slim
+# Dockerfile — CPU inference
+FROM python:3.11-slim-bookworm@sha256:a1c2e3...
+
+# OS deps you actually need; nothing more
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tini=0.19.0-1 \
+ && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY serve.py model.pkl .
-CMD ["uvicorn", "serve:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# Layer caching: lockfile first, source last
+COPY requirements.lock .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
+
+COPY serving/ serving/
+
+# Non-root for defence in depth
+RUN useradd --system --no-create-home serve
+USER serve
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UVICORN_WORKERS=2
+
+EXPOSE 8000
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["uvicorn", "serving.app:app", "--host", "0.0.0.0", "--port", "8000", \
+     "--workers", "2", "--access-log", "--log-config", "serving/log_config.json"]
 ```
 
-Build and run:
+Three things that are easy to get wrong:
 
-```bash
-docker build -t credit-model:v2.3 .
-docker run -p 8000:8000 credit-model:v2.3
+- **Ordering.** Copy the lockfile and install *before* copying source. Then a code-only change doesn't invalidate the install layer. Build time drops from minutes to seconds.
+- **Runtime image size.** `-slim` trims ~800 MB. Multi-stage builds trim more when you have build-time compilers (gcc, CUDA toolkit) that aren't needed at run time:
+
+```dockerfile
+# Multi-stage build
+FROM python:3.11-bookworm AS builder
+WORKDIR /build
+RUN pip install --no-cache-dir uv==0.4.27
+COPY requirements.lock .
+RUN uv pip install --no-cache-dir --target=/install -r requirements.lock
+
+FROM python:3.11-slim-bookworm@sha256:a1c2e3...
+COPY --from=builder /install /usr/local/lib/python3.11/site-packages
+COPY serving/ /app/serving
+WORKDIR /app
+CMD ["uvicorn", "serving.app:app", "--host", "0.0.0.0", "--port", "8000"]
 ```
 
-## What production-grade serving adds
+- **GPU.** Use `nvidia/cuda` as base. Run with the NVIDIA Container Toolkit on the host. Pin the CUDA minor version to what your wheels need.
 
-- **Multiple versions behind a proxy** (shadow traffic, canary release, A/B).
-- **Model cache / warm-up** to avoid cold-start.
-- **Batch inference** fallback for high throughput.
-- **Observability** — tracing, structured logs with request ID.
-- **Hardware acceleration** (ONNX Runtime, TorchServe, Triton).
+```dockerfile
+# Dockerfile — GPU inference
+FROM nvidia/cuda:12.1.0-cudnn8-runtime-ubuntu22.04
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3.11 python3-pip tini \
+ && rm -rf /var/lib/apt/lists/*
+
+# ... same layer pattern as above, with torch==2.3.0+cu121
+```
+
+## Infrastructure — where this runs
+
+Three layers to pick. The decisions interact, but here are the defaults.
+
+**Serving process.** Uvicorn under Gunicorn (Python ASGI) or `uvicorn --workers N` directly for single-image Python. For multi-model Python with batching, Ray Serve. For GPU with dynamic batching across models, Triton.
+
+**Scheduler / autoscaler.** On Kubernetes, the Horizontal Pod Autoscaler (HPA) scales replicas on CPU, memory, or custom metrics (via KEDA for queue depth, Prometheus query results, etc.). Vertical Pod Autoscaler (VPA) tunes per-pod resources. For GPU, autoscale on GPU utilisation or on queued-request age, not CPU — a GPU pod under heavy load has a CPU load that looks idle.
+
+```yaml
+# k8s/hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: credit-scoring
+  namespace: ml-serving
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: credit-scoring
+  minReplicas: 3                    # minimum for availability across AZs
+  maxReplicas: 30
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Pods
+      pods:
+        metric:
+          name: predict_latency_p95_seconds
+        target:
+          type: AverageValue
+          averageValue: "0.1"       # scale out if p95 > 100 ms
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300    # don't flap
+```
+
+**Platform.** The options, with rough ranges:
+
+- **Serverless (AWS Lambda, Cloud Run).** Only if the model is small enough to fit in the memory/package limits (Lambda: 10 GB layer, 15 min timeout; Cloud Run: 32 GiB RAM, 60-min request). No GPU. Cheap for bursty, low-QPS traffic; expensive once sustained.
+- **Dedicated Kubernetes pool with HPA.** The default for steady real-time traffic. Mix CPU and GPU node pools; use taints + tolerations to pin GPU workloads.
+- **Dedicated GPU pool with request-level routing.** When inference latency is the product (e.g., LLM inference). Use Triton or vLLM/SGLang/TensorRT-LLM; consider per-instance affinity so you don't pay the KV-cache warm-up on every request.
+
+## Release strategies — rolling out a new model
+
+Four patterns, each right under different conditions.
+
+**Blue-green.** Stand up v2 completely in parallel; cut traffic over 0 → 100% atomically; keep v1 warm for instant rollback. Right when: you can afford double capacity for a short window, and you need an atomic switch for compliance or because a schema change makes mixed traffic impossible.
+
+**Canary.** Route a small fraction (1%, 5%, 10%, 25%, 50%, 100%) of production traffic to v2; monitor the live metrics at each step; promote or roll back. Right when: the model is a behavioural change you can measure quickly from live signals (latency, error rate, immediate-feedback metrics like click-through).
+
+```{mermaid}
+flowchart LR
+    LB[Load balancer] --> |95%| V1[Model v1]
+    LB --> |5%| V2[Model v2 canary]
+    V1 --> M[Metrics + logs]
+    V2 --> M
+```
+
+**Shadow / mirror.** Send every production request to v2 *in parallel* with v1; return v1's answer to the user; log v2's prediction for offline comparison. Zero user impact. Right when: v2's behaviour change is subtle and needs offline analysis, or when you need to compare on real production traffic before any user-facing rollout. Cost: double compute. Watch: feedback loops (if v2 writes to a store v1 reads, you break isolation).
+
+**A/B test.** Statistically powered comparison — assign users (not requests) to arm A or B, measure a business metric with a predefined power analysis, decide on the predefined endpoint. Right when: the win criterion is a business metric (conversion, retention) not a serving metric, and the signal is small enough to need statistical discipline. Note: an A/B test is a canary with a predefined statistical stopping rule plus user-level randomisation. Treat it as a separate pattern because the governance (ethics review, randomisation seed registry, sample-size calculation) matters.
+
+**The default rule.** Shadow during model development to validate behaviour. Canary into production. Promote only after monitoring budgets (latency, error, quality) stay within SLO for the dwell time (typically 24–72 hours). A/B test if the win is a business metric and the sample size justifies it.
+
+## Feature stores — the hardest bug class in one subsystem
+
+The two canonical open-source feature stores: **Feast** (open source, works against Redis / DynamoDB / BigQuery / Snowflake for serving and offline stores) and **Tecton** (commercial, feature-engineering + feature-store in one). Databricks Feature Store and Vertex AI Feature Store are the cloud-native equivalents.
+
+A feature store solves two problems that cause most "model works offline, misbehaves online" incidents:
+
+**Point-in-time correctness.** When training, you need the feature values *as of* each training example's timestamp — not as they are now. "Customer tenure" on 2024-06-01 is different from "customer tenure" on 2024-11-15. If training uses a `JOIN` without a time filter you leak future information; the model looks great offline and craters online. Feature stores provide a `get_historical_features(entity_df, features, timestamp_column)` call that does this correctly.
+
+```python
+# Feast — correct point-in-time join
+from feast import FeatureStore
+import pandas as pd
+
+store = FeatureStore(repo_path="feature_repo/")
+
+entity_df = pd.DataFrame({
+    "customer_id": ["CUST-00000001", "CUST-00000002"],
+    "event_timestamp": pd.to_datetime(["2024-06-01", "2024-07-15"]),
+})
+
+training_df = store.get_historical_features(
+    entity_df=entity_df,
+    features=[
+        "customer_profile:tenure_months",
+        "customer_profile:credit_score",
+        "transactions_30d:n_transactions",
+        "transactions_30d:total_amount",
+    ],
+).to_df()
+```
+
+**Training–serving skew.** The same transformation code must compute the same value at training time (batch, from historical logs) and at serving time (online, from the latest state). If your training pipeline computes `tenure_months = (now - signup_date).days // 30` and your serving path computes `tenure_months = request.account_info.tenure`, they will diverge — maybe always, maybe only on edge cases. Feature stores enforce a single transformation definition reused on both paths.
+
+If you don't use a feature store, be ruthless about writing one function and calling it from both the training DAG and the serving path. Any divergence, no matter how small it looks, becomes a production incident eventually.
+
+## Deployment bugs you'll actually meet
+
+The three that catch every team at least once. Learn to recognise them.
+
+**1. Training/serving feature skew.** The model predicts well offline, badly online. Diagnostic: log a sample of features at serving time, replay through the training preprocessing, compare. Expect to find: a scaler fitted on training data not applied online; a one-hot encoder with a different category set; a date computed in local time vs UTC; a categorical with a different "unknown" sentinel.
+
+**2. A feature used in training that doesn't exist at inference.** A feature like `days_since_label` is trivially present in training (because you have the label) and impossible online (because you don't). The pipeline accidentally includes it, the model relies on it, offline metrics are great, online metrics are chance. Diagnostic: enumerate every feature column at training time; verify each one can be computed from request + state *without* seeing the label. Prevention: a `test_feature_availability_at_serving_time()` test.
+
+**3. Model-file / git-SHA mismatch.** The container runs `model.pkl`. `model.pkl` was uploaded last Thursday. The training code that produced it was on branch `experiment-new-loss` which was never merged. Nobody knows this because the container's `MODEL_GIT_SHA` was set to whatever was on `main` at build time. Diagnostic: embed the training run's actual git SHA + MLflow run ID in the model-registry metadata; refuse to deploy unless the metadata matches the container's embedded SHA. Prevention: the model registry is the source of truth, not the artifact file.
+
+**4. Cold-start latency on first request.** First prediction takes 8 seconds; subsequent ones take 40 ms. The model's loaded lazily on first use, or a GPU kernel compiles just-in-time. Diagnostic: a synthetic warm-up request in the `/ready` handler that forces a full forward pass; readiness returns `true` only after warm-up completes.
+
+**5. Autoscaler scales on the wrong signal.** GPU utilisation is 95%, CPU is 10%, HPA sees CPU and doesn't scale out. Request queue backs up. p99 latency climbs. Fix: HPA on a custom metric (queue depth, p95 latency, in-flight requests) exposed via Prometheus Adapter.
+
+**6. Unbounded request payloads.** A batch endpoint accepts `list[Features]` with no cap. A client sends 10 000 rows in one request; the worker blocks; health checks miss; Kubernetes kills the pod; retries from the client amplify. Fix: enforce `max_items` in Pydantic; return 413 Payload Too Large explicitly.
+
+## References
+
+- **Sculley, D. et al.** "Hidden Technical Debt in Machine Learning Systems." *NeurIPS 2015*. <https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html>. Section on *training/serving skew* names the deployment failure mode a decade before feature stores productised the fix.
+- **Breck, Eric et al.** "The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction." *IEEE BigData 2017*. <https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/>. The Infrastructure Tests subsection enumerates the deployment-time checks every team should automate.
+- **Huyen, Chip.** *Designing Machine Learning Systems*. O'Reilly, 2022. Chapter 7 (Model Deployment and Prediction Service) and Chapter 10 (Infrastructure and Tooling) cover the batch/online decision and the serving stack in depth.
+- **Kleppmann, Martin.** *Designing Data-Intensive Applications*. O'Reilly, 2017. Chapters 1–3 on reliable services; indispensable background for the SLO discussion in [Lecture 5](05-monitoring-reliability.qmd).
+- **Beyer, Betsy et al. (eds.)** *Site Reliability Engineering*. O'Reilly, 2016. Chapter 3 (Embracing Risk) and Chapter 4 (Service Level Objectives). Free: <https://sre.google/sre-book/table-of-contents/>.
+- **FastAPI docs.** <https://fastapi.tiangolo.com/>. Especially the sections on dependency injection and request validation.
+- **Ray Serve docs.** <https://docs.ray.io/en/latest/serve/index.html>. The deployment-composition and batching sections are the two places it earns its keep.
+- **NVIDIA Triton docs.** <https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/index.html>. Dynamic batching and model ensembles.
+- **BentoML docs.** <https://docs.bentoml.com/>.
+- **Seldon Core docs.** <https://docs.seldon.io/projects/seldon-core/en/stable/>.
+- **KServe docs.** <https://kserve.github.io/website/latest/>.
+- **Kubernetes HPA docs.** <https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/>.
+- **Feast docs.** <https://docs.feast.dev/>.
+- **ONNX docs.** <https://onnx.ai/>.
 
 ## Next
 
-→ [Lecture 5 · Monitoring and reliability](05-monitoring-reliability.qmd)
+→ [Lecture 5 · Monitoring and reliability](05-monitoring-reliability.qmd) — the endpoint runs; now keep it running and keep it accurate. SLIs, SLOs, error budgets, drift detection, and the first three things to check when metrics drop.

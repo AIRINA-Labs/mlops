@@ -1,56 +1,353 @@
 ---
 title: "5 · Monitoring and reliability"
-subtitle: "Catching failure before users do"
+subtitle: "SLIs, SLOs, drift detection, and the first three things to check when metrics drop"
+description: "Beyond accuracy: latency, error rate, input-feature distributions, SLO/error-budget thinking, data vs concept drift, the observability stack, incident response, and retraining triggers for ML services in production."
 ---
 
-::: {.callout-warning}
-### Status
-Draft outline — full content to follow.
-:::
+## What you'll get from this lecture
 
-## Three things to monitor
+By the end of this page you'll be able to:
 
-1. **System health** — the model is serving at all (latency, error rate, availability). Same as any other service.
-2. **Data drift** — the features coming in look different from training data. Classical KS test, population stability index (PSI), feature distribution plots.
-3. **Model drift** — predictions look different from training. Either the world changed, or the data pipeline broke.
+- Instrument an ML service with the right SLIs (service health, data health, model health) and set honest SLOs with an error budget.
+- Distinguish data drift $p(x)$ from concept drift $p(y|x)$ and pick the detection test the distribution actually calls for.
+- Debug a production regression by running the three-check sequence — rollout bug, data pipeline, label delay — in the right order.
+- Define retraining triggers that fire for real changes and not for Monday-morning noise.
 
-Plus, when ground truth is available (eventually):
+## Beyond accuracy
 
-4. **Performance decay** — the model's actual accuracy on recent labelled data. Delayed, but the only direct measure.
+A deployed ML service is still a service. Everything you'd monitor on a non-ML API applies first: latency percentiles, error rates, request rates, saturation. Chapter 6 of the SRE book calls these the *golden signals*; they are necessary and insufficient for ML. On top of them, ML introduces three monitoring axes that have no classical analogue.
 
-## Drift detection in two lines
+| Axis | What you monitor | Why |
+|---|---|---|
+| **Service health** (same as any API) | Latency p50/p95/p99; error rate 4xx/5xx; QPS; saturation | A broken endpoint fails users regardless of accuracy |
+| **Data health** | Feature-distribution statistics (mean, variance, null fraction, cardinality); input schema conformity; feature freshness | Garbage in → garbage out; most "model got worse" incidents are data-pipeline breakage upstream |
+| **Model health** | Prediction distribution; score calibration; confidence; disagreement between shadow and canary | The model's output distribution drifting is the earliest honest-to-the-model signal of quality decay |
+| **Ground-truth health** | Accuracy / AUC / MAE on labelled data; label volume; label-arrival lag | The only direct measure of quality, but only available with delay |
+
+The order matters: when something is wrong, check **service**, then **data**, then **model**, then **labels**. Service breaks reveal themselves in milliseconds; data breaks in minutes; model-prediction shifts in hours; label-based decay in days to weeks.
+
+## SLIs, SLOs, and the error budget
+
+From the SRE book (chapters 3–4):
+
+- **SLI** (Service Level Indicator): a measured proportion of events that satisfy a criterion. "Fraction of `/predict` requests that return a 2xx response with latency < 150 ms."
+- **SLO** (Service Level Objective): a target on an SLI over a window. "99.5% of `/predict` requests return a 2xx response with latency < 150 ms, measured over any rolling 28-day window."
+- **Error budget**: $1 - \text{SLO}$. For a 99.5% SLO over 28 days, that's 0.5% of requests, or about 3 hours 22 minutes of 100%-unavailable time per 28 days. The budget is spendable: launches that burn it are allowed; when it's exhausted, feature work pauses until it refills.
+
+A worked example for a recommendation service:
+
+- **SLI_latency** = fraction of `/recommend` requests with `response_time < 150 ms`.
+- **SLI_availability** = fraction of `/recommend` requests returning HTTP 2xx or 3xx.
+- **SLI_quality** = fraction of `/recommend` requests that return at least one non-null, in-catalogue recommendation.
+- **SLO**: each of the three above ≥ 99.5% over a rolling 28 days.
+- **Error budget**: 0.5% per SLI over 28 days.
+
+The error budget turns release velocity into a knob. When the budget is intact, deploys can be aggressive and canary windows short. When the budget is 80% spent, canaries slow down and risky rollouts wait. When it's exhausted, the release freezer kicks in — the SRE book's canonical phrase is "stop taking risk until the budget replenishes."
 
 ```python
-from evidently.report import Report
-from evidently.metrics import DataDriftPreset
+# monitoring/slo.py
+from dataclasses import dataclass
+from datetime import timedelta
+import pandas as pd
 
-report = Report(metrics=[DataDriftPreset()])
-report.run(reference_data=X_train, current_data=X_recent)
-report.save_html("drift_report.html")
+@dataclass
+class SLO:
+    name: str
+    target: float               # e.g. 0.995
+    window: timedelta           # e.g. 28 days
+    predicate: str              # human-readable; e.g. "status == 2xx and latency_ms < 150"
+
+def compute_sli(events: pd.DataFrame, satisfies: pd.Series) -> float:
+    """Fraction of events satisfying the SLI predicate."""
+    if len(events) == 0:
+        return float("nan")
+    return float(satisfies.mean())
+
+def error_budget_remaining(sli: float, slo_target: float) -> float:
+    """1.0 → full budget; 0.0 → fully burnt; negative → over budget."""
+    budget = 1.0 - slo_target
+    burnt = max(0.0, slo_target - sli)
+    return 1.0 - burnt / budget if budget > 0 else 0.0
 ```
 
-Caveats: drift != performance drop. A feature can drift without any accuracy loss, and performance can drop without any visible drift (if the drift is in features you don't monitor).
+Two alerting rules that come from this (*Site Reliability Workbook*, Chapter 5 on alerting):
 
-## Alert design
+- **Fast burn**: budget burns at > 14.4× nominal rate over 1 hour → page on-call. (An hour of this rate exhausts a 28-day budget in ~2 days.)
+- **Slow burn**: budget burns at > 6× nominal rate over 6 hours → ticket, not page.
 
-Three failure modes of ML alerts:
+The multiburn-rate pattern — fast + slow in one alert — is what prevents both "pages for 20 minutes of noise" and "silent slow leaks that take weeks to notice."
 
-- **Too noisy** — alerts fire on every minor fluctuation; engineers mute them; real issues get missed.
-- **Too silent** — alerts only fire on catastrophic failures; the model quietly degrades for weeks.
-- **Alert-but-no-action** — an alert exists but nobody owns the response. The alert fires, no one acts.
+## Observability stack
 
-Rules of thumb: alert on weekly aggregates, not hourly fluctuations; every alert must have a runbook; every alert must have an owner.
+Four signal types, each with a canonical tool.
 
-## Rollback and retraining
+- **Metrics** — numeric time series, aggregated. Prometheus + Grafana. For model-specific metrics, expose Prometheus `Histogram` and `Counter` instruments from your serving code and scrape them. Alertmanager for alert routing.
+- **Logs** — structured events (JSON, one line per event). Loki, ELK, or a cloud equivalent. Every log line carries a `request_id` correlation ID; use it to connect a user-facing issue to the inference it ran.
+- **Traces** — distributed call paths. OpenTelemetry is the vendor-neutral spec; Jaeger / Tempo / Datadog APM consume it. A single inference crosses an API gateway, a feature-store lookup, the model forward pass, and a logging write — each a span, all tied by trace ID.
+- **Errors** — stack traces grouped by signature. Sentry.
 
-When drift triggers an alert:
+A practical sketch, with OpenTelemetry layered over the FastAPI service from [Lecture 4](04-deployment.qmd):
 
-- **Investigate**: is this a real distribution shift, or a data pipeline bug upstream?
-- **If bug**: fix upstream, don't retrain.
-- **If real shift**: retrain on recent data, A/B test the new model, canary deploy, promote.
+```python
+# monitoring/instrument.py
+from opentelemetry import trace, metrics
+from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
+from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
-Rollback must be a single operation (one command, one button). If "rolling back" means recompiling a model or rebuilding a container, you don't have rollback.
+RESOURCE = Resource.create({
+    "service.name": "credit-scoring",
+    "service.version": "credit-default@v2.3",
+    "deployment.environment": "production",
+})
 
-## Return
+# Traces
+tracer_provider = TracerProvider(resource=RESOURCE)
+tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+trace.set_tracer_provider(tracer_provider)
 
-To [course home](../index.qmd) · or try [Lab 1 · Config-driven training pipeline](../labs/01-config-driven-pipeline.qmd)
+# Metrics
+meter_provider = MeterProvider(
+    resource=RESOURCE,
+    metric_readers=[PeriodicExportingMetricReader(OTLPMetricExporter())],
+)
+metrics.set_meter_provider(meter_provider)
+
+tracer = trace.get_tracer(__name__)
+meter = metrics.get_meter(__name__)
+prediction_count = meter.create_counter(
+    "model.predictions",
+    description="Number of predictions served",
+    unit="1",
+)
+prediction_score = meter.create_histogram(
+    "model.prediction_score",
+    description="Distribution of predicted probabilities",
+    unit="1",
+)
+
+def instrument(app) -> None:
+    FastAPIInstrumentor.instrument_app(app, tracer_provider=tracer_provider)
+```
+
+The two tools you most often see for ML specifically, on top of this stack:
+
+- **MLflow + Grafana.** MLflow stores run-level metadata (model registry, eval metrics at training time). Grafana queries Prometheus at serving time. The pattern: the training eval metric and the production serving metric are plotted *side by side* on the same dashboard so regressions are visible on sight.
+- **Evidently / WhyLogs / Arize / Fiddler / NannyML.** Drift and data-quality tooling with dashboards that layer on top of the metrics stack. Evidently is open source and the lowest-friction entry point; the commercial options add serving-path hooks and PII controls.
+
+## Data drift vs concept drift
+
+The distinction that matters. Let $x$ be features and $y$ be the label.
+
+- **Data drift** (also called covariate shift): $p(x)$ changes. The feature distribution looks different from training. Doesn't automatically mean the model got worse — if $p(y|x)$ is stable, a well-generalising model handles new inputs fine.
+- **Concept drift**: $p(y|x)$ changes. The same input now implies a different output. This *always* degrades performance; retraining is required.
+- **Label shift**: $p(y)$ changes with $p(x|y)$ stable. Different phenomenon again; matters mostly for class-imbalanced problems where prior re-weighting becomes necessary.
+
+**Why you detect data drift anyway.** Even though data drift alone doesn't guarantee a quality drop, it's often the earliest *detectable* signal that something upstream changed — a new product category, a changed source system, a bug in a feature pipeline. It's a leading indicator that justifies a closer look at concept drift (which you often can't measure yet because labels haven't arrived). Huyen 2022, chapter 8, makes this point crisply: drift monitoring is cheap and early; accuracy monitoring is honest and late.
+
+**Picking a test.** Different test for different feature type.
+
+| Feature type | Test | Flag threshold (rules of thumb) |
+|---|---|---|
+| Continuous | Kolmogorov–Smirnov two-sample | p-value < 0.05 (or Bonferroni-corrected for many features) |
+| Continuous | Population Stability Index (PSI) | PSI > 0.1 = investigate; > 0.25 = material shift |
+| Continuous | Wasserstein distance (1D) | Normalise by training std; track trend, not threshold |
+| Categorical | Chi-square two-sample | p-value < 0.05 (Bonferroni-corrected) |
+| Categorical | PSI on binned frequencies | Same thresholds as continuous PSI |
+| Multivariate | Maximum Mean Discrepancy (MMD) | Permutation-based p-value |
+| Multivariate | Classifier two-sample test | AUC >> 0.5 indicates distinguishable distributions |
+
+A reference implementation of PSI:
+
+```python
+# monitoring/drift.py
+import numpy as np
+
+def psi(reference: np.ndarray, current: np.ndarray, bins: int = 10) -> float:
+    """Population Stability Index between two distributions.
+
+    PSI < 0.1  → no meaningful change
+    0.1–0.25   → investigate
+    > 0.25     → material shift, likely retraining territory
+
+    Reference: Siddiqi, Credit Risk Scorecards (2006).
+    """
+    ref = reference[~np.isnan(reference)]
+    cur = current[~np.isnan(current)]
+    quantiles = np.linspace(0, 1, bins + 1)
+    # Bin by *reference* quantiles so both distributions share the same edges
+    edges = np.quantile(ref, quantiles)
+    edges[0], edges[-1] = -np.inf, np.inf
+
+    ref_prop = np.histogram(ref, bins=edges)[0] / len(ref)
+    cur_prop = np.histogram(cur, bins=edges)[0] / len(cur)
+
+    # Laplace smoothing to avoid log(0)
+    eps = 1e-4
+    ref_prop = np.clip(ref_prop, eps, None)
+    cur_prop = np.clip(cur_prop, eps, None)
+
+    return float(np.sum((cur_prop - ref_prop) * np.log(cur_prop / ref_prop)))
+```
+
+PSI's value over KS: it's monotone and interpretable (it *is* a symmetrised KL), it's robust to sample size (unlike p-values that get arbitrarily small with large N), and the thresholds 0.1/0.25 are widely used in credit scoring with decades of empirical calibration behind them.
+
+**Caution on multiple testing.** With 200 features, uncorrected 5% tests give you ~10 false positives per run before anything has drifted. Either (a) apply a Bonferroni or Benjamini–Hochberg correction, (b) switch to effect-size metrics like PSI that don't inflate with N, or (c) aggregate per-feature scores into a drift score with a single threshold.
+
+## Incident response — the first three things to check
+
+Metrics drop. The alert fires. You have ten minutes before business stakeholders notice. Go through these in order.
+
+**1. Rollout bug.** Did anything deploy in the last 24 hours — model, serving code, feature pipeline, upstream service?
+- Check the deployment log / CI history.
+- If yes, roll back first, diagnose second. The SRE principle: reverting is cheap, root-causing is slow.
+- Common fingerprint: metric drop is sharp and coincides with a deploy timestamp within a few minutes.
+
+**2. Upstream data pipeline.** Did a feature source break, silently drop rows, or change schema?
+- Compare feature-null-fraction and feature-cardinality to last week's baseline.
+- Check feature-freshness: is the feature-store last-updated timestamp recent?
+- Common fingerprint: a specific feature's distribution has collapsed (e.g., 100% nulls), or the request count is normal but feature coverage is way down.
+
+**3. Label pipeline / monitoring artifact.** Is the accuracy drop real, or is the labelling itself delayed?
+- Check label arrival-rate and lag.
+- Common fingerprint: metric looks bad on recent data but fine as soon as a few more days of labels arrive. Pattern: "accuracy drop" chases the label-lag curve.
+
+If all three check out and the metric is still off, you have a real concept-drift candidate. Freeze the model, open an incident, start the retraining conversation.
+
+A blameless postmortem (SRE book Chapter 15) is the deliverable for every user-visible incident. Three sections at minimum: *what happened* (timeline), *what caused it* (contributing factors, no blame attribution to people), *what we're changing* (action items with owners and dates). The point is not to punish; it's to make sure the same class of failure costs less next time.
+
+## Shadow and canary as risk mitigation
+
+The release patterns from [Lecture 4](04-deployment.qmd) are also monitoring patterns. Specifically:
+
+- **Shadow deployment** lets you compute drift / disagreement metrics between v1 (current) and v2 (candidate) on live production traffic, without exposing v2 to users. The main signal: *prediction-disagreement rate*. If v2 agrees with v1 on 97% of cases and the 3% disagreements concentrate on segments where v2's training error was lowest, that's confidence to canary. If the disagreements concentrate on a segment v2 hasn't seen well, pause.
+
+- **Canary** gives you the same comparison but with real user impact on a small cohort. Watch:
+  - *User-facing metrics*: click-through, conversion, latency complaints. Note these have high variance; use sequential testing (SPRT, mSPRT) rather than peeking at fixed p-values.
+  - *Live quality signals*: for immediate-feedback products (ads, search, recommendations), signals arrive in minutes.
+  - *Error-budget burn rate on the canary cohort*: if v2's errors are concentrated, the budget burns faster on the 5% cohort than on the 95%.
+
+The two together form the standard release pipeline for high-stakes models: shadow for a week, canary at 1% → 5% → 25% → 50% → 100% with dwell times set by error-budget health at each step.
+
+## Retraining triggers — when to kick off a new training job
+
+Three valid triggers; one invalid one.
+
+**Time-based** (weekly, nightly). Simplest. Appropriate when the data generating process has known temporal dynamics (ad CTR shifts by day-of-week; recommender freshness matters by hour). Combine with a quality gate — don't promote a retrained model that doesn't beat the current one on hold-out.
+
+**Performance-based**. Trigger when accuracy / AUC / business metric on the ground-truth stream drops below a threshold. The honest trigger, but *delayed* by label-arrival lag. Use as the final gate, not the first-responder.
+
+**Drift-based**. Trigger when PSI on any critical feature exceeds a threshold (e.g., 0.25), *or* when multivariate drift crosses an aggregated threshold. Fast and cheap; noisy enough that you want a secondary check (e.g., drift *and* prediction-distribution shift) before retraining automatically.
+
+**Invalid**: *fire-fighting* retraining — every time a stakeholder complains, retrain. This creates a model whose behaviour is a function of who shouted most recently, not of the data. Resist it; require the complaint be converted into a measurable SLI first.
+
+A composite retraining policy you can run as a scheduled job:
+
+```python
+# monitoring/retrain_decision.py
+from dataclasses import dataclass
+
+@dataclass
+class RetrainSignals:
+    days_since_last_training: int
+    max_feature_psi: float          # worst drift across tracked features
+    prediction_mean_shift: float    # standardised mean shift of model scores
+    val_auc_delta_7d: float         # AUC drop on labelled data vs training baseline
+
+def decide_retrain(s: RetrainSignals) -> tuple[bool, str]:
+    if s.days_since_last_training > 30:
+        return True, "time-based: 30-day cadence hit"
+    if s.max_feature_psi > 0.25 and abs(s.prediction_mean_shift) > 0.5:
+        return True, "drift-based: material feature PSI and score shift"
+    if s.val_auc_delta_7d < -0.02:
+        return True, "performance-based: val AUC dropped > 2 points"
+    return False, "within normal operating envelope"
+```
+
+The guardrail: before promoting the retrained model, run the standard shadow + canary sequence. Automated retraining doesn't mean automated promotion.
+
+## Auditability — logs you'll be asked for in six months
+
+Regulators, incident reviewers, ML Ops teams, legal — all will ask one of two questions in the future: "which model made this decision, and what did it see?" and "can we reconstruct how this model was trained?" Both are a logging problem to solve now.
+
+Three stores you should maintain:
+
+- **Prediction log.** Append-only, per-inference: `request_id`, timestamp, model version, input features (or a hash + reference to a feature snapshot), prediction, downstream outcome (joined asynchronously). Partition by day; retention policy decided by your privacy posture.
+- **Feature snapshot store.** For regulated use cases: a rolling archive of the exact feature values a decision was made on, independent of whether the online feature store has rotated them since.
+- **Immutable model registry.** Every deployed model version is immutable — you never overwrite v2.3, you publish v2.4. MLflow Model Registry and SageMaker Model Registry both enforce this. Metadata includes training git SHA, training-data DVC hash, training environment digest, eval metrics, and deployment history.
+
+Privacy concerns are the hard part of prediction logging. Options:
+
+- **Hash the PII features** before logging; store the hash. Loses debuggability of individual cases.
+- **Store full features but with tight access control + retention limits** (30/60/90 days). Keeps debugging alive; needs an access-review process.
+- **Differential-privacy-protected aggregates** for drift monitoring when individual-level logging is forbidden.
+
+## Failure modes and diagnostics — monitoring edition
+
+- **Alert that nobody responds to.** The silent killer. Every alert must have a runbook link and a named owner. If an alert fires for the second time in a month without action, delete it — the signal is actively training people to ignore the console.
+- **Drift test that fires on Monday morning every week.** You're detecting weekday-vs-weekend seasonality as "drift." Fix: use a rolling reference window that includes the full seasonal period, or model the seasonal baseline explicitly before computing drift.
+- **PSI fires on an ID-like column.** Someone added a feature that's a quasi-identifier (user ID, session hash) with high cardinality and natural turnover. Every week it "drifts" by 100% because the users are different users. Fix: don't drift-monitor high-cardinality quasi-identifier columns.
+- **p99 latency rises slowly for 3 days before the alert fires.** Your alerting window was too wide and smoothed out the ramp. Fix: multi-window burn-rate alert (fast burn over 1h *and* slow burn over 6h), not a single threshold.
+- **Prediction distribution looks identical but accuracy drops.** $p(x)$ stable, $p(y|x)$ changed — classic concept drift. Your drift tests can't see it; only the labelled-eval signal will. Instrument the ground-truth path.
+- **"Our monitor says we're fine but users are complaining."** Your SLIs don't cover the user-facing dimension that's broken. Add the user-facing metric (e.g., recommendation diversity, response relevance) to the monitoring surface. SLIs are a model of what matters; it's not uncommon to discover the model was incomplete.
+
+## The sketch of a production ML service — all five lectures at once
+
+```{mermaid}
+flowchart TB
+    subgraph Build time
+        G[Git SHA] --> P1[Pipeline: Dagster]
+        D1[DVC data hash] --> P1
+        E1[Env: locked requirements + Dockerfile] --> P1
+        P1 --> R1[MLflow Run]
+        R1 --> Reg[Model Registry]
+    end
+    subgraph Deploy time
+        Reg --> Can[Canary: 5% traffic]
+        Reg --> Prod[Prod: 95% traffic]
+        Can --> LB[Load Balancer]
+        Prod --> LB
+    end
+    subgraph Run time
+        U[User request] --> LB
+        LB --> SV[FastAPI / Ray Serve / Triton]
+        FS[(Feature Store)] --> SV
+        SV --> Resp[Response]
+        SV --> M[Metrics: Prometheus]
+        SV --> L[Logs: structured]
+        SV --> T[Traces: OTel]
+        SV --> PL[(Prediction log)]
+    end
+    subgraph Monitor loop
+        M --> G1[Grafana + Alertmanager]
+        PL --> D[Drift tests + eval]
+        D --> RT[Retrain decision]
+        RT -.-> P1
+    end
+```
+
+Build-time reproducibility (L3) feeds a registered model (L2). The registered model deploys with release safety (L4) to a running endpoint that is observed, SLO-governed, and drift-monitored (L5). When monitoring signals a real degradation, the feedback loop re-enters L3 and the cycle runs again. That loop *is* MLOps; everything in this course was a piece of it.
+
+## References
+
+- **Sculley, D. et al.** "Hidden Technical Debt in Machine Learning Systems." *NeurIPS 2015*. <https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html>. The sections on *entanglement*, *correction cascades*, and *undeclared consumers* describe the monitoring blind spots that this lecture's observability stack is designed to make visible.
+- **Breck, Eric et al.** "The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction." *IEEE BigData 2017*. <https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/>. Monitoring Tests section is the specific checklist to run against an ML service.
+- **Beyer, Betsy et al. (eds.)** *Site Reliability Engineering*. O'Reilly, 2016. Chapters 3 (Embracing Risk), 4 (Service Level Objectives), 6 (Monitoring Distributed Systems), 12 (Effective Troubleshooting), and 15 (Postmortem Culture). Free online: <https://sre.google/sre-book/table-of-contents/>.
+- **Beyer, Betsy et al. (eds.)** *The Site Reliability Workbook*. O'Reilly, 2018. Chapter 5 on alerting with multi-window burn-rate alerts is the companion to SRE book chapter 4. Free: <https://sre.google/workbook/table-of-contents/>.
+- **Huyen, Chip.** *Designing Machine Learning Systems*. O'Reilly, 2022. Chapter 8 (Data Distribution Shifts and Monitoring) is the ML-specific companion to the SRE monitoring chapters.
+- **Kleppmann, Martin.** *Designing Data-Intensive Applications*. O'Reilly, 2017. Chapters on reliability, scalability, and maintainability (1), plus derived data and streaming (11) — the general systems foundation under this material.
+- **Siddiqi, Naeem.** *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring* (2nd ed.). Wiley, 2017. The industrial source of the PSI 0.1 / 0.25 thresholds.
+- **Prometheus docs.** <https://prometheus.io/docs/introduction/overview/>. Especially the sections on histograms (for latency) and recording rules (for SLO burn-rate computations).
+- **Grafana docs.** <https://grafana.com/docs/grafana/latest/>.
+- **OpenTelemetry docs.** <https://opentelemetry.io/docs/>. The vendor-neutral tracing/metrics spec; portable across Jaeger, Tempo, Datadog, Honeycomb.
+- **Evidently docs.** <https://docs.evidentlyai.com/>. Reference / current comparison for data and model drift, with ready dashboards.
+- **MLflow Model Registry docs.** <https://mlflow.org/docs/latest/model-registry.html>.
+
+## Next
+
+Return to the [course home](../index.qmd), or work through [Lab 1 — Config-driven training pipeline](../labs/01-config-driven-pipeline.qmd) to put L3–L5 into a single running example end-to-end.

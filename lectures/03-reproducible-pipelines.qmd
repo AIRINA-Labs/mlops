@@ -1,70 +1,351 @@
 ---
 title: "3 · Reproducible pipelines"
-subtitle: "Configs, DAGs, and artifacts you can actually re-run"
+subtitle: "Same code + same data + same environment → same model"
+description: "Orchestration, data versioning, environment pinning, and pipeline testing — the four axes along which ML pipelines go irreproducible, and the tooling that pins each one down."
 ---
 
-::: {.callout-warning}
-### Status
-Draft outline — full content to follow.
-:::
+## What you'll get from this lecture
 
-## The pattern
+By the end of this page you'll be able to:
 
-A training pipeline is a **DAG of steps** (ingest → clean → feature → train → evaluate → package), each step:
+- State the three axes along which an ML pipeline can become irreproducible, and which tool pins each one.
+- Pick between Airflow, Dagster, Prefect, and Kubeflow Pipelines given team constraints — not "best tool in the abstract" but *best under what*.
+- Version datasets with DVC or LakeFS and explain why `git-lfs` alone is insufficient.
+- Pin a Python environment that still builds twelve months later, GPU drivers included.
+- Write data-contract tests that fail *before* a training run wastes four GPU-hours on silently corrupted features.
 
-- consuming named inputs,
-- producing named outputs,
-- re-running only when its inputs or code change.
+## What reproducibility means for ML
 
-Three conventions make it reproducible:
+Classical software reproducibility: same source → same binary. ML pipelines have **three** moving pieces, and each one has its own failure mode:
 
-1. **Config-driven**: every parameter lives in a YAML/TOML file, never hard-coded.
-2. **Deterministic**: fixed random seeds, pinned environments, hashed data.
-3. **Idempotent**: running the pipeline twice on the same inputs produces identical outputs.
+1. **Code.** Same model class, same training loop. Pinned via git SHA — the well-solved axis.
+2. **Data.** The input rows, the labels, the schema, the upstream transformations. Pinned via content-hashed dataset versioning (DVC, LakeFS, Delta Lake).
+3. **Environment.** The Python version, every direct and transitive dependency, the CUDA runtime, the NVIDIA driver, the OS libc. Pinned via lockfiles plus container images.
 
-## Minimum-viable tool: a Makefile + Python scripts
+Miss any one of these and "re-run last month's training" becomes an archaeology expedition. Sculley et al. 2015 called the accumulated consequence of these gaps *technical debt*; it compounds faster in ML than in classical systems because the three axes interact (a driver update changes a kernel choice changes a determinism guarantee changes a training curve).
 
-```makefile
-# Makefile
-data/clean.parquet: data/raw.parquet src/clean.py config.yaml
-	python src/clean.py --config config.yaml
+**The test that matters.** Six months after a model shipped to production, delete everything but your git repo and your artifact registry. Can you rebuild the exact same model file, byte-identical or within documented numerical tolerance? If no, you have a reproducibility gap — and it is almost always on axis 2 or axis 3.
 
-features/features.parquet: data/clean.parquet src/features.py config.yaml
-	python src/features.py --config config.yaml
+## Orchestration — picking a DAG runner
 
-model.pkl: features/features.parquet src/train.py config.yaml
-	python src/train.py --config config.yaml
+A training pipeline is a DAG of steps: ingest → validate → clean → feature → train → evaluate → register. Each step consumes named inputs and produces named outputs; the orchestrator decides what to re-run when, parallelises what can fan out, and surfaces failures.
 
-eval.json: model.pkl features/features.parquet src/evaluate.py
-	python src/evaluate.py
-
-.PHONY: all clean
-all: eval.json
-clean:
-	rm -rf data/clean.parquet features/ model.pkl eval.json
+```{mermaid}
+flowchart LR
+    A[Ingest raw] --> B[Validate schema]
+    B --> C[Clean + impute]
+    C --> D[Feature engineer]
+    D --> E[Train]
+    D --> F[Eval set split]
+    E --> G[Evaluate]
+    F --> G
+    G --> H[Register to MLflow]
+    G --> I[Shadow deploy]
 ```
 
-`make all` re-runs only what's out of date. That's 80% of what Airflow gives you.
+Four main contenders. The decision is less "which is best" than "which assumption set matches your team."
 
-## When Make is not enough
+| Tool | Mental model | Strengths | Pain points |
+|---|---|---|---|
+| **Airflow** | Operators + DAGs, task-level | Mature, huge operator ecosystem, battle-tested at scale | Scheduler-centric, task-level (not data-level), local dev is awkward, dynamic DAGs historically fragile |
+| **Dagster** | Software-defined *assets* | Data-aware (assets, not just tasks), strong typing, excellent local dev (`dagster dev`), asset lineage built in | Younger ecosystem, more concepts to learn upfront |
+| **Prefect** | Pythonic flows, dynamic by default | Lowest friction for pure-Python shops, hybrid execution (Prefect Cloud + your infra) | Less data-asset focused than Dagster, product has had major API breaks (1.x → 2.x → 3.x) |
+| **Kubeflow Pipelines** | Container-per-step on Kubernetes | Native on K8s, strong for GPU-heavy multi-tenant clusters | Heavy to operate; local iteration slow; YAML-forward |
 
-- Steps need to run on different machines (GPU, CPU, big-mem).
-- You need parallel fan-out (train 100 models in parallel).
-- Scheduled recurring runs (nightly, weekly).
-- Visual DAG monitoring.
+**Picking.** The honest rule:
 
-Then reach for **Airflow** (classic), **Prefect** (modern), **Dagster** (typed), or **Kubeflow** (on Kubernetes).
+- You already run on Kubernetes and need GPU scheduling across teams → **Kubeflow Pipelines** (or Argo Workflows under it).
+- You have a large existing Airflow deployment and ops knows it → **Airflow**. Don't rewrite.
+- You are starting fresh and the pipeline is mostly *data assets* (tables, features, model files) → **Dagster**. The asset model matches how ML actually reasons.
+- You are a small team, pure Python, and want the least ceremony → **Prefect**.
+
+Dagster is the default recommendation for new ML pipelines in 2026 for one reason: the unit of work is the *asset* (a trained model, a feature table), not an opaque task. That mirrors how you think about ML lineage and gives you asset-level observability without extra plumbing.
+
+A Dagster asset definition for a training step:
+
+```python
+# pipeline/assets/training.py
+from dagster import asset, AssetIn, Config
+import mlflow
+import pandas as pd
+from pathlib import Path
+
+class TrainConfig(Config):
+    learning_rate: float = 0.05
+    n_estimators: int = 500
+    random_seed: int = 42
+
+@asset(
+    ins={"features": AssetIn(key="features_table")},
+    compute_kind="python",
+    group_name="training",
+)
+def credit_model(context, config: TrainConfig, features: pd.DataFrame) -> str:
+    """Train a gradient-boosted credit-default model.
+
+    Returns the MLflow run ID; the model artifact lives in the registry.
+    """
+    import lightgbm as lgb
+    from sklearn.model_selection import train_test_split
+
+    X = features.drop(columns=["default_flag", "customer_id"])
+    y = features["default_flag"]
+    X_tr, X_val, y_tr, y_val = train_test_split(
+        X, y, test_size=0.2, random_state=config.random_seed, stratify=y,
+    )
+
+    with mlflow.start_run() as run:
+        mlflow.log_params(config.dict())
+        mlflow.log_param("feature_count", X.shape[1])
+        model = lgb.LGBMClassifier(
+            learning_rate=config.learning_rate,
+            n_estimators=config.n_estimators,
+            random_state=config.random_seed,
+        ).fit(X_tr, y_tr, eval_set=[(X_val, y_val)])
+        mlflow.log_metric("val_auc", float(model.best_score_["valid_0"]["auc"]))
+        mlflow.sklearn.log_model(model, artifact_path="model")
+        context.log.info(f"Logged run {run.info.run_id}")
+        return run.info.run_id
+```
+
+The `@asset` decoration means Dagster tracks `credit_model` as a materialised artifact with lineage pointing back to `features_table`. Re-materialising only runs the upstream it needs to.
 
 ## Data versioning
 
-Code versioning is `git`. Data versioning is `git-for-data`:
+Git versions text well and binary data badly. A 40 GB Parquet dataset in a git repo is at best wasteful and at worst broken: `git clone` downloads the full history of blobs, diffs are meaningless, and merges on binary files are hand-to-hand combat.
 
-- **DVC** — metadata in git, large files in object storage, hash-based.
-- **LakeFS** — git-like operations on object stores, "branch" your dataset.
-- **Pachyderm** — data-centric pipelines, immutable commits.
+**Git-LFS is the common wrong answer.** LFS stores large files outside the git object store but still indexes them by git commit. It works for "we have a few hundred megabytes of fixtures." It falls over on real ML datasets because (a) you cannot branch a dataset without duplicating storage, (b) there is no notion of content-addressed deduplication across branches, and (c) the model that trained on `train_v3.parquet` points to a git SHA, not to the hash of the parquet it actually read.
 
-A pipeline that re-runs on "yesterday's data" without pinning the version is a bug.
+Three tools that solve the real problem:
+
+- **DVC** (Data Version Control). Git stores pointers (`.dvc` files containing content hashes); the actual data lives in S3, GCS, Azure Blob, or any remote. A `.dvc` pointer is deterministic: same hash → same bytes. Integrates into DAG definition (`dvc.yaml`) if you want the orchestration cheaply alongside versioning. Best fit: file-centric workflows, image/audio corpora.
+- **LakeFS.** Git-like semantics (branches, commits, merges, diffs) applied directly to an object store. You *branch* production data, run experiments on the branch, merge if good. Best fit: lake/warehouse-centric workflows where data engineers already think in terms of named versions of tables.
+- **Delta Lake / Apache Iceberg / Apache Hudi.** Transactional table formats on object storage with time-travel built in (`SELECT * FROM table VERSION AS OF 42`). Best fit: analytical warehouses where the table *is* the versioned unit. Feature-store backends often use Delta or Iceberg underneath.
+
+Content-hashed (DVC) vs commit-based (LakeFS, Delta) is a real axis. Content-hashed says "identity is defined by bytes": if two teams produce the same cleaned dataset independently, DVC recognises them as the same artifact. Commit-based says "identity is defined by history": the same bytes under two commits are two versions. For regulatory scenarios where lineage matters, commit-based wins; for deduplicated storage across experiments, content-hashed wins.
+
+A minimal `dvc.yaml`:
+
+```yaml
+stages:
+  clean:
+    cmd: python src/clean.py --input data/raw.parquet --output data/clean.parquet
+    deps:
+      - src/clean.py
+      - data/raw.parquet
+    outs:
+      - data/clean.parquet
+
+  features:
+    cmd: python src/features.py --input data/clean.parquet --output data/features.parquet
+    deps:
+      - src/features.py
+      - data/clean.parquet
+    params:
+      - feature_window_days
+      - categorical_encoder
+    outs:
+      - data/features.parquet
+
+  train:
+    cmd: python src/train.py --features data/features.parquet
+    deps:
+      - src/train.py
+      - data/features.parquet
+    params:
+      - learning_rate
+      - n_estimators
+      - random_seed
+    outs:
+      - artifacts/model.pkl
+    metrics:
+      - artifacts/metrics.json:
+          cache: false
+```
+
+`dvc repro` runs only the stages whose inputs or params changed. `dvc push` ships the versioned artifacts to the configured remote. The git commit then references hash + params; six months later `dvc checkout <sha>` rehydrates the exact training data.
+
+## Environment reproducibility
+
+Three failure modes, in order of frequency.
+
+**Transitive dependencies drift.** `requirements.txt` with top-level pins only (`scikit-learn==1.4.0`) is not reproducible: `scikit-learn==1.4.0` depends on `scipy>=1.6`, and `scipy` releases new wheels. Six months later `pip install -r requirements.txt` resolves to different transitive versions and your model output shifts by 0.3%. Fix: use a resolver that pins everything.
+
+```bash
+# uv (fast, pip-compatible resolver)
+uv pip compile requirements.in -o requirements.lock
+uv pip sync requirements.lock          # install exactly the lock, nothing more
+
+# Or Poetry (Lockfile is poetry.lock)
+poetry lock
+poetry install --sync
+
+# Or pip-tools (classic)
+pip-compile requirements.in -o requirements.lock
+pip-sync requirements.lock
+```
+
+The `.in` file contains your top-level constraints; the `.lock` file contains the full resolved graph with hashes. Commit both.
+
+**OS-level binaries drift.** Your lockfile pins Python packages. It does not pin the system's `libgomp`, `libstdc++`, or OpenSSL. Dockerise.
+
+```dockerfile
+# Dockerfile — training image
+FROM python:3.11-slim-bookworm
+
+# Pin OS deps too
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential=12.9 \
+      git=1:2.39.2-1.1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+
+# Install uv for fast, reproducible installs
+RUN pip install --no-cache-dir uv==0.4.27
+
+COPY requirements.lock .
+RUN uv pip install --system --no-deps -r requirements.lock
+
+COPY src/ src/
+COPY pipeline/ pipeline/
+
+ENV PYTHONHASHSEED=0 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+CMD ["dagster", "job", "execute", "-j", "train_credit_model"]
+```
+
+Pin the *base image* by digest once the Dockerfile is stable:
+
+```dockerfile
+FROM python:3.11-slim-bookworm@sha256:a1c2e3...   # the exact image, not a floating tag
+```
+
+**GPU drivers and CUDA.** The matrix that bites hardest. A PyTorch wheel built for CUDA 12.1 (`torch==2.3.0+cu121`) requires an NVIDIA driver ≥ 530. Your host upgraded to driver 550 last week; your pinned driver was 525. Training now fails with `CUDA error: no kernel image is available for execution on the device`, or worse, silently falls back to a slower kernel path. For GPU work, use NVIDIA's container images as the base — they ship a known CUDA + cuDNN + NCCL combination:
+
+```dockerfile
+FROM nvidia/cuda:12.1.0-cudnn8-runtime-ubuntu22.04
+# then install Python and your packages on top
+```
+
+And run with `--gpus all` under Docker 19.03+ with the NVIDIA Container Toolkit installed on the host. The host driver still needs to be new enough for the image's CUDA runtime; NVIDIA's compatibility matrix is the authoritative reference.
+
+## Pipeline testing — data contracts and smoke tests
+
+Code tests catch logic errors. Data contracts catch the failure mode that actually bites ML: schema drift, null-rate spikes, and distributional shifts upstream that silently poison training.
+
+Two shapes of test, both cheap, both run before each training job.
+
+**Schema and value validation.** Great Expectations or Pydantic for row-level schema; Pandera for DataFrame-level constraints. The minimum is: declared columns present, dtypes match, null fraction below a threshold, categorical values within a known set, numeric ranges plausible.
+
+```python
+# tests/contracts.py
+import pandera as pa
+from pandera.typing import Series
+
+class CustomerFeatures(pa.DataFrameModel):
+    customer_id: Series[str] = pa.Field(unique=True, str_matches=r"^CUST-\d{8}$")
+    age: Series[int] = pa.Field(ge=18, le=100, nullable=False)
+    tenure_months: Series[int] = pa.Field(ge=0, le=600)
+    credit_score: Series[int] = pa.Field(ge=300, le=850, nullable=True)
+    income_bracket: Series[str] = pa.Field(isin=["low", "mid", "high", "top"])
+    default_flag: Series[int] = pa.Field(isin=[0, 1])
+
+    class Config:
+        strict = True       # reject unexpected columns
+        coerce = False      # fail loudly on dtype mismatch rather than coercing
+```
+
+Call `CustomerFeatures.validate(df)` as the first step of your `features` asset. A schema violation now fails *before* GPU time is burned.
+
+**Smoke test on a small-fraction dataset.** A canary run of the full pipeline on 1% of the data, ten minutes, run on every pull request. Not for model quality — for pipeline correctness. It catches: a column rename upstream, a type coercion bug, an out-of-memory feature transform, a model-save path that silently overwrites.
+
+```python
+# tests/test_pipeline_smoke.py
+import pytest
+from dagster import materialize
+from pipeline.assets import credit_model, features_table, raw_data
+
+@pytest.mark.smoke
+def test_pipeline_end_to_end_on_sample(tmp_path, monkeypatch):
+    """Run the full DAG on a 1% sample; assert each asset materialises."""
+    monkeypatch.setenv("DATA_SAMPLE_FRACTION", "0.01")
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", f"file://{tmp_path}/mlruns")
+
+    result = materialize(
+        assets=[raw_data, features_table, credit_model],
+        run_config={"ops": {"credit_model": {"config": {"n_estimators": 20}}}},
+    )
+    assert result.success
+    assert result.output_for_node("credit_model") is not None
+```
+
+Breck et al. 2017's *ML Test Score* paper enumerates 28 tests across model, data, infra, and monitoring axes. Not all are worth the ceremony on day one, but data-contract tests and a smoke run are the two that pay back fastest.
+
+## Failure modes and diagnostics
+
+What breaks in production reproducibility, and how you'd see it:
+
+- **Non-deterministic training despite a fixed seed.** You set `random_state` on the model but forgot `numpy.random.seed`, `torch.manual_seed`, `torch.cuda.manual_seed_all`, `PYTHONHASHSEED`, and `torch.use_deterministic_algorithms(True)`. Diagnostic: two back-to-back runs on the same data give different loss curves. Fix: a `seed_everything(seed)` function called at the top of every entrypoint.
+- **cuDNN non-determinism.** Even with all seeds set, some cuDNN convolution algorithms are non-deterministic for speed. Set `torch.backends.cudnn.deterministic = True` and `torch.backends.cudnn.benchmark = False`. Expect a 10–30% slowdown; it is the price of bit-identical reruns.
+- **Data drift between training and backfill.** You retrain on "last 90 days" and the window silently shifted. Diagnostic: feature distribution histograms diverge between the registered model's metadata and the current retrain. Fix: record the exact date range as a dataset parameter in DVC/MLflow, not as "now minus 90 days" computed at runtime.
+- **`pip install` succeeds locally, fails in CI.** Your local cache has a wheel that PyPI no longer ships (yanked release, or you installed from a local build). Diagnostic: `pip install --no-cache-dir -r requirements.lock` in a fresh venv. Fix: always test the lockfile install clean.
+- **Model file loads but predicts garbage.** You trained with `scikit-learn==1.3`, load with `1.5`; the pickle format changed subtly, no error, wrong predictions. Diagnostic: a canary prediction on a known input diverges from a stored reference. Fix: version-check at load time and refuse to load if the training environment's `scikit-learn`/`torch`/`xgboost` version differs from the current one.
+- **DVC remote out of sync.** `dvc pull` succeeds but delivers an older cache. Diagnostic: the content hash in `.dvc` doesn't match the file size you expect. Fix: `dvc gc` to clear stale caches, confirm remote config points to the right bucket, check IAM for a silent 403.
+
+## End-to-end: Dagster + DVC + MLflow
+
+The three-tool pattern that covers the most ground for the least glue.
+
+```{mermaid}
+flowchart TB
+    subgraph Git
+        code[Code + dvc.yaml + Dockerfile]
+    end
+    subgraph DVC
+        raw[(raw.parquet)]
+        clean[(clean.parquet)]
+        features[(features.parquet)]
+    end
+    subgraph Dagster
+        A1[raw_data asset] --> A2[clean_data asset]
+        A2 --> A3[features_table asset]
+        A3 --> A4[credit_model asset]
+    end
+    subgraph MLflow
+        R[Run: params + metrics + artifact]
+        M[Model Registry]
+    end
+    code --> A1
+    raw -.-> A1
+    A1 -.-> clean
+    A2 -.-> features
+    A4 --> R
+    R --> M
+```
+
+- **Git** holds code, `dvc.yaml`, and the environment definition (`requirements.lock`, `Dockerfile`).
+- **DVC** holds dataset versions, content-hashed to S3/GCS.
+- **Dagster** orchestrates the asset DAG and surfaces lineage.
+- **MLflow** tracks the training run (parameters, metrics) and registers the resulting model.
+
+Each layer has one job. Dagster calls `dvc pull` as part of the ingest asset; the training asset logs to MLflow and returns the run ID; a downstream `register_model` asset promotes the run's model to the registry if evaluation passes a quality gate. Six months later you have: a git SHA (code), a `.dvc` hash (data), a container digest (environment), and an MLflow run ID (artifact). Those four coordinates re-identify the model exactly.
+
+## References
+
+- **Sculley, D. et al.** "Hidden Technical Debt in Machine Learning Systems." *NeurIPS 2015*. <https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html>. The paper that named the problem; still the single most-cited reference in MLOps because every failure mode in this lecture is an instance of what it predicted.
+- **Breck, Eric et al.** "The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction." *IEEE BigData 2017*. <https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/>. The 28-test rubric covering model, data, infrastructure, and monitoring tests.
+- **Huyen, Chip.** *Designing Machine Learning Systems*. O'Reilly, 2022. Chapters 5–6 on training data and feature engineering, Chapter 10 on infrastructure and tooling.
+- **Kleppmann, Martin.** *Designing Data-Intensive Applications*. O'Reilly, 2017. Not ML-specific, but the batch-processing and data-lineage chapters (10, 11) are the foundation every orchestrator inherits from.
+- **Dagster docs.** <https://docs.dagster.io/>. The asset-centric mental model is explained best in the "Software-defined assets" section.
+- **Airflow docs.** <https://airflow.apache.org/docs/>. The canonical operator reference.
+- **Prefect docs.** <https://docs.prefect.io/>.
+- **DVC docs.** <https://dvc.org/doc>. Start with "Get Started" and the `dvc.yaml` pipeline tutorial.
+- **LakeFS docs.** <https://docs.lakefs.io/>.
+- **MLflow docs.** <https://mlflow.org/docs/latest/index.html>.
 
 ## Next
 
-→ [Lecture 4 · Deployment](04-deployment.qmd)
+→ [Lecture 4 · Deployment](04-deployment.qmd) — from a registered MLflow artifact to a running endpoint, with the trade-offs between batch, real-time, FastAPI, Ray Serve, Triton, and BentoML named.
